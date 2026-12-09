@@ -1,0 +1,14 @@
+# Python 环境与缓存
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# 本地配置与运行输出
+.env
+.env.*
+!.env.example
+runs/
+
+# 编辑器配置
+.idea/
