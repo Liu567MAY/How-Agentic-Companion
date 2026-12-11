@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>第一章 · 认识智能体</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-icon">H</span><strong>How-Agentic</strong><span class="brand-muted">/ Companion</span></div>
+      <div class="breadcrumb">第一章 <span>/</span> <b>认识智能体</b></div>
+      <div class="top-right"><span class="status-dot"></span> 模拟演示</div>
+    </header>
+    <div class="chapterbar chapter-current"><span>CHAPTER 01</span><strong>Agent Loop</strong><span class="chapter-caption">从输入到工具调用，再回到模型</span></div>
+    <main class="workspace">
+      <aside class="panel article-panel">
+        <div class="panel-heading"><span>TIMELINE</span><span>章节大纲</span></div>
+        <div class="panel-scroll article-content">
+          <div class="timeline-intro">学习路线 <span>01 — 04</span></div>
+          <ol class="timeline">
+            <li class="timeline-item is-current"><div class="timeline-rail"><span class="timeline-number">1</span></div><div class="timeline-content"><div class="timeline-title">Chapter 01</div><div class="timeline-meta"><span class="timeline-badge current">当前章节</span></div><p class="timeline-summary">认识智能体 · Agent Loop</p></div></li>
+            <li class="timeline-item"><div class="timeline-rail"><span class="timeline-number">2</span></div><div class="timeline-content"><div class="timeline-title">Chapter 02</div><p class="timeline-summary">工具与执行</p><span class="timeline-badge planned">待制作</span></div></li>
+            <li class="timeline-item"><div class="timeline-rail"><span class="timeline-number">3</span></div><div class="timeline-content"><div class="timeline-title">Chapter 03</div><p class="timeline-summary">理解上下文</p><span class="timeline-badge planned">待制作</span></div></li>
+            <li class="timeline-item"><div class="timeline-rail"><span class="timeline-number">4</span></div><div class="timeline-content"><div class="timeline-title">Chapter 04</div><p class="timeline-summary">知识与记忆</p><span class="timeline-badge planned">待制作</span></div></li>
+          </ol>
+        </div>
+      </aside>
+      <section class="panel runtime-panel">
+        <div class="panel-heading"><span>VISUAL RUNTIME</span><span class="sim-label">● &nbsp;模拟流程</span></div>
+        <div class="runtime-scroll">
+          <div class="diagram-top"><div><span class="eyebrow">第 1.3 节 · 旅行助手</span><h1>一次任务，如何在循环中前进？</h1><p>跟随消息、模型和工具，逐步观察一次示例过程。</p></div><span class="diagram-tag">AGENT LOOP</span></div>
+          <div id="runtime" class="runtime-canvas" aria-label="智能体循环示意图"></div>
+          <div class="step-panel" aria-live="polite">
+            <div class="step-top"><span class="step-kicker">执行过程 <span class="demo-badge">模拟</span></span><span id="step-count"></span></div>
+            <h2 id="step-title"></h2>
+            <p id="step-description"></p>
+            <div class="watch"><code id="variable"></code><samp id="value"></samp></div>
+            <div class="step-nav"><button id="prev" type="button">← 上一步</button><button id="play" type="button">▶ 播放流程</button><button id="next" type="button">下一步 →</button><button id="reset" type="button">重新开始</button></div>
+            <details class="history"><summary>查看 messages <b id="message-count"></b></summary><small>消息按顺序展示，内容为模拟节选</small><ol id="history"></ol></details>
+          </div>
+        </div>
+      </section>
+      <section class="panel source-panel">
+        <div class="panel-heading"><span>SOURCE CODE</span><span id="source-symbol"></span></div>
+        <div class="source-tab"><span class="file-icon">py</span> main.py</div>
+        <div class="source-path">travel_assistant / main.py</div>
+        <div class="source-note">跟随当前步骤展示对应源码</div>
+        <div class="code-scroll" id="code" aria-live="polite"></div>
+      </section>
+    </main>
+    <footer class="statusbar"><span>How-Agentic Companion</span><span>Chapter 01</span><span>模拟轨迹 · 顺序仅供教学</span></footer>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
