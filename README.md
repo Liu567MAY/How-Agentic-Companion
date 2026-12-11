@@ -1,46 +1,24 @@
 # How-Agentic Companion
 
-《从零开始设计智能体》的配套学习仓库。项目计划围绕前四章的旅行助手，整理代码的章节版本、对照导读和可视化材料，帮助读者结合正文理解代码如何演进。
+《从零开始设计智能体》的代码辅助导读。当前先整理第 1 章，后续随章节逐步补充代码、导读和可视化。
 
-原项目：[datawhalechina/how-agentic](https://github.com/datawhalechina/how-agentic) · 需求讨论：[Issue #8](https://github.com/datawhalechina/how-agentic/issues/8)
+原项目：[datawhalechina/how-agentic](https://github.com/datawhalechina/how-agentic) · [需求讨论](https://github.com/datawhalechina/how-agentic/issues/8)
 
-> 当前阶段：仅建立仓库结构和占位文件。章节代码、可视化材料和章节 tag 尚未完成。
-
-## 目录结构
+## 目录
 
 ```text
-How-Agentic-Companion/
-├── README.md
-├── travel_assistant/             # 旅行助手代码，随章节版本演进
-├── docs/                         # 与正文对应的章节导读
-│   ├── chapter01.md              # 第 1 章：认识智能体
-│   ├── chapter02.md              # 第 2 章：工具与执行
-│   ├── chapter03.md              # 第 3 章：理解上下文
-│   └── chapter04.md              # 第 4 章：知识与记忆
-└── visualizations/               # 按章组织的可视化材料
-    ├── chapter01/
-    ├── chapter02/
-    ├── chapter03/
-    └── chapter04/
+├── travel_assistant/
+│   ├── main.py                     # 第 1 章旅行助手代码
+│   └── documents/                  # 旅行偏好和行程约束
+├── docs/
+│   └── chapter01.md                # 第 1 章导读（初稿）
+└── visualizations/
+    └── chapter01/
+        └── demo/                   # 第一章交互演示
 ```
 
-空目录中的 `.gitkeep` 是占位文件，用于让 Git 保留目录；目录内的实际内容将逐步补充。
+## 来源与版本
 
-## 内容规划
+第一章代码参考原项目提交 [`5ecd5d5`](https://github.com/datawhalechina/how-agentic/tree/5ecd5d554b347f343a343622dc8763c0e5e8854e/code/chapter01)：`main.py` 从脚本所在目录读取配置，和上游相比有一处路径调整；资料来自上游。原项目 README 声明使用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 许可；引用或改编时保留出处和适用许可信息。
 
-| 章节 | 导读 | 计划内容 | 状态 |
-| --- | --- | --- | --- |
-| 第 1 章：认识智能体 | [chapter01.md](docs/chapter01.md) | 旅行助手与行动循环 | 待编写 |
-| 第 2 章：工具与执行 | [chapter02.md](docs/chapter02.md) | 工具组织、执行与章节变化 | 待编写 |
-| 第 3 章：理解上下文 | [chapter03.md](docs/chapter03.md) | 上下文组织与管理 | 待编写 |
-| 第 4 章：知识与记忆 | [chapter04.md](docs/chapter04.md) | 检索与记忆 | 待编写 |
-
-章节导读计划提供正文小节、相关代码和可视化材料的对应入口；可视化的形式和具体内容待结合章节确定。
-
-## 版本组织
-
-计划在每章完成时创建章节 tag，让读者切换并比较对应的代码状态。第 1 章先整理为一个完整章节状态；第 2 章考虑按学习需要细分演进过程，具体步骤仍需对照正文和源码讨论。实际 tag 和切换命令将在对应版本完成后补充。
-
-## 来源与许可
-
-本仓库基于 [How-Agentic](https://github.com/datawhalechina/how-agentic) 的学习需求建设。原项目 README 声明采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 许可；引用或改编时将保留相应的来源和许可信息。第三方材料依其各自许可处理。
+第一章材料：[源码导读](docs/chapter01.md) · [交互演示入口](visualizations/chapter01/demo/index.html)。章节标签将在验收后创建。
