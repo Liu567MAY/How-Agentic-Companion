@@ -199,6 +199,91 @@ function planGraph(step,past) {
     <text x="407" y="302" style="fill:${color}">${!index?"等待读取":isLast?"✓ 正文已核对":step.choice?"反馈异常":step.bad&&step.file==="registry"?"参数类型错误":step.expected===step.disk?"版本一致":"版本不同"}</text>`;
   $("#records").textContent=past.map((s,i)=>(i+1)+" · "+s.title+"  "+s.key+" = "+s.value).join("\n");
 }
+const mcpSource = {previous:planSource.harness,plan_tools:planSource.plan_tools,"harness": "\"\"\"第 2.4 节教学重建：资料与地图服务的连接覆盖整个行动循环。\"\"\"\nimport asyncio\nfrom contextlib import AsyncExitStack, asynccontextmanager\n\nfrom loop import agent_loop\nfrom model_client import call_model\nfrom plan_tools import register_plan_tools\nfrom registry import TEXT, ToolRegistry, object_schema\nfrom travel_tools import read_document, search_web\n\n\ndef create_registry(search_client, output, *, maps=False):\n    registry = ToolRegistry(max_tools=32 if maps else 16)\n    search_count = 0\n\n    def search(query):\n        nonlocal search_count\n        if search_count >= 4:\n            return {\"ok\": False, \"error\": \"搜索次数已用尽，请根据已有资料回答并说明缺项。\"}\n        if search_client is None:\n            return {\"ok\": False, \"error\": \"未配置搜索服务，不能声称取得了网页资料。\"}\n        search_count += 1\n        return search_web(search_client, query)\n\n    registry.add(\"search_web\", \"搜索网页，返回标题、链接和摘要。\",\n                 object_schema(query={**TEXT, \"maxLength\": 200}), search)\n    register_plan_tools(registry, output)\n    return registry\n\n\n@asynccontextmanager\nasync def assemble(search_client, output, *, mcp=False, maps=False):\n    registry = create_registry(search_client, output, maps=maps)\n    async with AsyncExitStack() as stack:\n        if mcp:\n            from plugins.mcp_bridge import document_service\n            await stack.enter_async_context(document_service(registry))\n        else:\n            registry.add(\"read_document\", \"读取资料目录内的 UTF-8 文本文件，返回文件名和正文。\",\n                         object_schema(name=TEXT), read_document)\n        if maps:\n            from plugins.maps import map_service\n            await stack.enter_async_context(map_service(registry))\n        yield registry\n\n\nasync def run_agent(messages, config, search_client, output, *, mcp=False, maps=False):\n    async with assemble(search_client, output, mcp=mcp, maps=maps) as registry:\n        def model(current):\n            return call_model(current, config, registry.definitions())\n\n        # 同步循环在工作线程等待结果，让事件循环继续处理 MCP 请求。\n        return await asyncio.to_thread(\n            agent_loop, messages, model, registry.execute, 20 if maps else 10,\n        )\n", "documents_server": "\"\"\"在独立进程中提供第一章的资料读取函数。\"\"\"\nfrom pathlib import Path\nimport sys\nfrom typing import Any\n\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n\nfrom mcp.server.fastmcp import FastMCP\nfrom travel_tools import read_document as read_local_document\n\nserver = FastMCP(\"旅行资料\")\n\n\n@server.tool()\ndef read_document(name: str) -> dict[str, Any]:\n    \"\"\"按相对路径读取旅行资料目录中的 UTF-8 文件。\"\"\"\n    return read_local_document(name)\n\nif __name__ == \"__main__\":\n    server.run(transport=\"stdio\")\n", "maps": "\"\"\"通过官方 MCP 服务查询地点与步行路线；沿用原登记表与循环。\"\"\"\nimport asyncio\nimport os\nfrom contextlib import asynccontextmanager\nfrom datetime import timedelta\nfrom urllib.parse import quote\n\n# 只接入当前任务需要的只读工具。定义仍从服务端取得。\nTOOLS = {\"maps_text_search\", \"maps_geo\", \"maps_direction_walking\", \"maps_search_detail\"}\n\n\ndef register_remote(registry, session, definitions):\n    loop = asyncio.get_running_loop()\n    def handler(name):\n        def invoke(**arguments):\n            future = asyncio.run_coroutine_threadsafe(session.call_tool(name, arguments), loop)\n            try:\n                result = future.result(timeout=65)\n            except TimeoutError:\n                future.cancel()\n                return {\"ok\": False, \"error\": \"地图查询超时，请稍后再试。\"}\n            if result.isError:\n                return {\"ok\": False, \"error\": \"地图服务未完成查询，请检查地点和服务权限。\"}\n            # 协议成功不代表路线有效；保留业务状态供模型核对。\n            return {\"ok\": True, \"source\": \"高德地图 MCP\",\n                    \"data\": result.structuredContent if result.structuredContent is not None else\n                    [item.text for item in result.content if item.type == \"text\"]}\n        return invoke\n    found = {tool.name for tool in definitions}\n    if not TOOLS <= found:\n        raise RuntimeError(\"地图服务工具清单已变化，请核对接入文档。\")\n    for tool in definitions:\n        if tool.name in TOOLS:\n            registry.add(tool.name, tool.description or tool.name, tool.inputSchema, handler(tool.name))\n\n\n@asynccontextmanager\nasync def map_service(registry):\n    from mcp import ClientSession\n    from mcp.client.streamable_http import streamablehttp_client\n    key = os.getenv(\"AMAP_API_KEY\", \"\").strip()\n    if not key:\n        raise ValueError(\"请在 .env 中填写 AMAP_API_KEY，申请方式见地图服务配置.md。\")\n    # URL 含凭据，不能写入运行记录或打印异常原文。\n    url = \"https://mcp.amap.com/mcp?key=\" + quote(key, safe=\"\")\n    async with streamablehttp_client(url) as (reader, writer, _):\n        async with ClientSession(reader, writer, read_timeout_seconds=timedelta(seconds=60)) as session:\n            await session.initialize()\n            definitions = []\n            cursor = None\n            while True:\n                page = await session.list_tools(cursor=cursor)\n                definitions.extend(page.tools)\n                cursor = page.nextCursor\n                if not cursor:\n                    break\n            register_remote(registry, session, definitions)\n            yield\n", "mcp_bridge": "\"\"\"MCP 会话留在异步线程；同步行动循环通过桥接函数调用工具。\"\"\"\nimport asyncio\nfrom contextlib import asynccontextmanager\nfrom datetime import timedelta\nfrom pathlib import Path\nimport sys\n\n\n@asynccontextmanager\nasync def document_service(registry):\n    from mcp import ClientSession, StdioServerParameters\n    from mcp.client.stdio import stdio_client\n\n    parameters = StdioServerParameters(\n        command=sys.executable,\n        args=[str(Path(__file__).with_name(\"documents_server.py\"))],\n    )\n    async with stdio_client(parameters) as (reader, writer):\n        async with ClientSession(reader, writer, read_timeout_seconds=timedelta(seconds=30)) as session:\n            await session.initialize()\n            tools = await session.list_tools()\n            definition = next(t for t in tools.tools if t.name == \"read_document\")\n            loop = asyncio.get_running_loop()\n\n            def read_remote(**arguments):\n                # 主循环在工作线程中执行，不阻塞 MCP 所在的事件循环。\n                future = asyncio.run_coroutine_threadsafe(\n                    session.call_tool(\"read_document\", arguments), loop,\n                )\n                try:\n                    result = future.result(timeout=35)\n                except TimeoutError:\n                    future.cancel()\n                    raise\n                if result.isError:\n                    return {\"ok\": False, \"error\": \"MCP 资料读取失败，请检查文件名。\"}\n                if result.structuredContent is not None:\n                    return result.structuredContent\n                return {\"ok\": True, \"content\": [\n                    item.text for item in result.content if item.type == \"text\"\n                ]}\n\n            registry.add(definition.name, definition.description or \"读取旅行资料\",\n                         definition.inputSchema, read_remote)\n            yield\n"};
+// 2.4 每行表示一次调用或返回，列号对应时序图上的参与者。
+let mcpStage;
+function mcpSequence(){
+  const rows=[];
+  function add(a,b,label,file,from,to,title,note,key,value,bad=false) {
+    rows.push({node:label,a,b,file,from,to,title,note,key,value,bad});
+  }
+  const local=scenario===0, maps=scenario===3, missing=scenario===2;
+  const filename=missing?"missing.md":"A.md";
+  const tool=maps?"maps_text_search":"read_document";
+  const id="call_read_1";
+  if(local){
+    add(0,1,"registry.add","harness",39,40,"把函数直接登记到宿主","跟踪一次 A.md 读取。切到 MCP 读取后，比较相同的工具名指向哪个入口。","handler","read_document");
+  }else if(maps){
+    add(0,1,"map_service","harness",41,43,"接入地图服务","模拟实验 2-3。三个地点需要两段步行路线。图中编号与数值均为教学示例。","任务","龙翔桥 → 断桥残雪 → 平湖秋月");
+    add(1,2,"initialize","maps",46,48,"初始化 HTTP 会话","连接远程服务后，先确认工具能力。此时还没有任何路线数据。","transport","Streamable HTTP");
+    add(1,2,"tools/list","maps",51,56,"遍历工具清单","只要返回下一页游标，就要继续获取定义。","cursor","None → 下一页 → None");
+    add(1,0,"registry.add","maps",29,34,"筛选四个地图工具","清单必须包含全部四个所需工具。地点搜索、详情、地理编码和步行规划共用同一会话。","handler","handler(tool.name)");
+  }else{
+    add(0,1,"document_service","harness",35,37,"把读取交给资料服务","跟踪一次跨进程调用。旅行助手包含客户端，右侧服务是本机独立进程。","transport","stdio");
+    add(1,2,"initialize","mcp_bridge",14,20,"启动子进程，初始化会话","客户端启动 documents_server.py，通过标准输入输出交换协议消息。","session","ClientSession");
+    add(1,2,"tools/list","mcp_bridge",21,22,"先拿工具说明","清单给出名称、描述与参数规则。这里还没有调用读取函数。","inputSchema","name · string");
+    add(1,0,"registry.add","mcp_bridge",43,45,"登记转发函数，保持连接","同名工具现在指向 read_remote。执行到 yield 时，连接继续为后续调用服务。","handler","read_remote");
+  }
+  add(0,0,"agent_loop","harness",53,55,"启动同步行动循环","工作线程执行原来的循环，异步事件循环可以继续处理通信。","run_tool","registry.execute");
+  add(0,local?1:0,"Function Calling","registry",35,40,"按模型请求取出执行入口","宿主解析参数并检查格式。工具名相同，实际去向取决于登记的 handler。",tool,maps?'{"keywords":"龙翔桥","city":"杭州"}':json({name:filename}));
+  if(maps){
+    const query=(label,title,note,value)=>add(1,2,label,"maps",15,18,title,note,"tools/call",value);
+    query("maps_text_search","先确定候选地点","按名称和城市搜索三站，排除同名停车场。这里合并展示三次搜索。","候选 POI · A / B / C");
+    query("maps_search_detail","根据 ID 核对入口","取得三站的地点详情和坐标，再将中间站作为两段路线的共同端点。","A · 地铁站 / B · 断桥 / C · 平湖秋月");
+    query("walking · A → B","查询第一段步行路线","模拟返回。实际查询要核对业务状态和距离、时间的单位。","示例 · 1200 m / 900 s");
+    query("walking · B → C","查询第二段步行路线","起点沿用上一段终点。步行估计不含排队或参观。","示例 · 800 m / 600 s");
+    add(2,1,"result.data","maps",22,27,"检查两段业务结果","外层 ok 只说明工具调用未报告协议错误。检查 data 中两段路线都有效，才能汇总。","模拟合计","2000 m · 25 min");
+    add(1,0,"role: tool","loop",11,14,"把路线结果交还模型","图中合并了多次请求。每次结果都分别写入消息，模型据此组织行程。","下一步","读取版本 → 保存 → 回读");
+    add(0,0,"save_plan","plan_tools",46,49,"按读取版本保存","沿用 2.3 的行程工具，示例假定文件尚不存在，版本检查已通过。","expected_version","missing");
+    add(0,0,"read_plan","plan_tools",32,34,"回读核对站点顺序","对照三站、两段步行估计和总距离。图中没有发起真实地图查询。","模拟行程","A → B → C · 2 km");
+    return rows;
+  }
+  if(!local) {
+    add(1,2,"tools/call","mcp_bridge",27,31,"发送工具名和参数","客户端复用原会话。服务端只需拿到工具参数，无需接收模型的完整消息历史。","arguments",json({name:filename}));
+    add(2,2,"@server.tool","documents_server",14,17,"服务端调用原有函数","read_local_document 是原读取函数的别名。路径与文件检查仍然有效。","name",filename);
+  }
+  if(missing){
+    add(2,1,"isError = true","travel_tools",14,15,"文件不存在","服务已收到请求，但函数找不到文件。工具发现成功不保证本次读取成功。","异常","ValueError",true);
+    add(1,0,"ok = false","mcp_bridge",35,36,"返回明确的错误","客户端把工具错误转为可读提示，避免把失败当作空正文。","error","MCP 资料读取失败，请检查文件名。",true);
+  }else{
+    if(local) add(1,2,"handler(name)","registry",40,40,"直接调用读取函数","当前登记的是本地函数，无需建立协议连接。","name",filename);
+    add(2,1,"read_document","travel_tools",16,20,local?"在助手进程读取 A.md":"在服务进程读取 A.md","两条路径复用同一个 Python 函数。正文返回后，才有旅行偏好可供模型参考。","text 节选",success.text);
+    if(!local) add(1,0,"structuredContent","mcp_bridge",35,41,"提取结构化结果","先检查 isError，再优先提取结构化数据。只有缺少结构化数据时才读取文本块。","result.name",filename);
+  }
+  add(local?1:0,0,"role: tool","loop",11,14,"结果回到消息列表",missing?"模型收到对应的错误消息，可以检查文件名后再试。":"对照两种读取方式，循环始终用工具请求 ID 配对返回结果。","tool_call_id",id);
+  return rows;
+}
+
+function sequenceGraph(step,past){
+  const local=scenario===0;
+  const heads=local?["旅行助手","登记表","本地函数"]:["旅行助手","MCP 客户端",scenario===3?"地图服务":"资料子进程"];
+  const xs=[93,300,507];
+  const green="#1a7f37",red="#cf222e";
+  let g="";
+  heads.forEach((label,i)=>{
+    const x=xs[i];
+    g+='<path stroke="#b7c3cf" stroke-dasharray="4 5" d="M'+x+' 62V327"/>';
+    g+='<g class="node '+(i===step.b?'active '+(step.bad?'bad':''):'')+'"><rect x="'+(x-80)+'" y="12" width="160" height="48" rx="7"/>';
+    g+='<text x="'+x+'" y="33">'+label+'</text><text class="hint" x="'+x+'" y="50">'+(i<2||local?"同一进程":scenario===3?"HTTP · 模拟":"stdio")+'</text></g>';
+  });
+  const start=Math.min(Math.max(0,index-3),Math.max(0,steps.length-6));
+  steps.slice(start,start+6).forEach((s,i)=>{
+    const y=96+i*43, now=start+i===index, future=start+i>index;
+    const a=xs[s.a], b=xs[s.b], dir=b>a?1:-1;
+    const self=a===b, side=s.a===2?-1:1;
+    const c=future?"#9daaba":s.bad?red:now?green:"#59636e";
+    g+='<g opacity="'+(future ? .48 : 1)+'">';
+    if(now) g+='<rect x="12" y="'+(y-28)+'" width="576" height="39" rx="6" fill="'+(s.bad?'#ffebe9':'#dafbe1')+'"/>';
+    g+='<text class="hint" x="36" y="'+(y-4)+'">'+String(start+i+1).padStart(2,"0")+'</text>';
+    g+='<text x="'+(self?a+side*103:(a+b)/2)+'" y="'+(y-7)+'" style="font:600 14px Consolas;fill:'+c+'">'+s.node+'</text>';
+    if(self) g+='<path d="M'+a+' '+(y-19)+'h'+side*19+'v19h'+(-side*19)+'l'+side*7+' -4m'+(-side*7)+' 4l'+side*7+' 4" fill="none" stroke="'+c+'" stroke-width="2"/>';
+    else g+='<path d="M'+a+' '+y+'H'+b+'l'+(-8*dir)+' -5m'+(8*dir)+' 5l'+(-8*dir)+' 5" fill="none" stroke="'+c+'" stroke-width="2"/>';
+    g+='<circle cx="'+a+'" cy="'+y+'" r="3.5" fill="'+c+'"/></g>';
+  });
+  $("#graph").innerHTML=g;
+  $("#records").textContent=past.map(s=>s.node+"  ·  "+s.key+" = "+s.value).join("\n");
+}
+
 function highlight(line) {
   const escaped = line.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
   return escaped.replace(/#[^\n]*|"[^"]*"|\b(?:for|from|import|if|else|elif|return|def|class|in|not|and|or|is|raise|try|except|as|with|finally|True|False|None|nonlocal)\b|\b\w+(?=\()/g, token=>{
@@ -208,16 +293,21 @@ function highlight(line) {
 }
 function source(step) {
   const pane = $("#code");
-  const lines = (name,start,end,mode) => (name==="first"?snapshot.first.split("\n"):(recovery && planSource[name] || snapshot[name]).split("\n").slice(start-1,end)).map((line,i)=>{
+  const lines = (name,start,end,mode) => (name==="first"?snapshot.first.split("\n"):(mcpStage && mcpSource[name] || recovery && planSource[name] || snapshot[name]).split("\n").slice(start-1,end)).map((line,i)=>{
     const n=start+i;
     const cls=mode || (n>=step.from&&n<=step.to?"hit"+(step.bad?" failed":""):"");
     return '<pre class="'+cls+'"><em>'+n+'</em><span>'+highlight(line)+'</span></pre>';
   }).join("");
-  $("#compare").textContent=comparing?"跟随执行":recovery?"对比 2.2":"对比第一章";
+  $("#compare").textContent=comparing?"跟随执行":recovery?"对比 2.2":mcpStage?"对比 2.3":"对比第一章";
   $("#compare").setAttribute("aria-pressed",comparing);
-  $("#file").textContent=comparing?(recovery?"行程工具 · 片段对照":"工具分派 · 片段对照"):step.file+".py";
-  $("#line").textContent=comparing?(recovery?"2.2 → 2.3":"01 → 02"):"L"+step.from+(step.from===step.to?"":"–"+step.to);
-  if(comparing && recovery) {
+  $("#file").textContent=comparing?(recovery?"行程工具 · 片段对照":mcpStage?"工具接入 · 片段对照":"工具分派 · 片段对照"):step.file+".py";
+  $("#line").textContent=comparing?(recovery?"2.2 → 2.3":mcpStage?"2.3 → 2.4":"01 → 02"):"L"+step.from+(step.from===step.to?"":"–"+step.to);
+  if(comparing && mcpStage) {
+    pane.innerHTML='<h4>2.3 · harness.py</h4><p>在当前进程登记本地读取函数。</p>'+
+      lines("previous",20,21,"old")+'<h4>2.4 · harness.py</h4><p>本地读取与 MCP 读取二选一，地图服务独立接入。</p>'+
+      lines("harness",34,44,"new")+'<h4>2.4 · '+(scenario===3?'maps.py</h4>'+lines("maps",29,34,"new"):'mcp_bridge.py</h4>'+lines("mcp_bridge",43,45,"new"));
+    pane.scrollTop=0;
+  } else if(comparing && recovery) {
     pane.innerHTML='<h4>2.2 · harness.py</h4><p>原先只登记了读取和搜索。</p>'+
       lines("previous",19,23,"old")+'<h4>2.3 · harness.py</h4><p>把本次输出目录交给行程工具。</p>'+
       lines("harness",20,25,"new")+'<h4>2.3 · plan_tools.py</h4><p>读写限定同一个文件。保存时还需要正文和预期版本。</p>'+
@@ -238,11 +328,12 @@ function source(step) {
 function render() {
   const step=steps[index], past=steps.slice(0,index+1);
   const seen=new Set(past.map(s=>s.node));
-  if(recovery) planGraph(step,past);
+  if(mcpStage) sequenceGraph(step,past);
+  else if(recovery) planGraph(step,past);
   else graph(step,seen);
   $("#choice").hidden=!step.choice;
   source(step);
-  $("#section").textContent=recovery?["2.3.1 – 2.3.2 · 保存与回读","2.3.3 · 版本冲突","2.3.4 – 2.3.5 · 反馈丢失","2.3.4 – 2.3.5 · 写入前中断"][scenario]:seen.has("event")?"2.2.4 – 2.2.5 · 结果反馈":seen.has("parse")?"2.2.1 – 2.2.3 · 工具调用":"2.1 · Harness 与运行循环";
+  $("#section").textContent=mcpStage?(scenario===3?"2.4.4 · 地图实验（模拟）":scenario===0?"2.4.1 · 本地执行":"2.4.2 – 2.4.3 · 资料服务"):recovery?["2.3.1 – 2.3.2 · 保存与回读","2.3.3 · 版本冲突","2.3.4 – 2.3.5 · 反馈丢失","2.3.4 – 2.3.5 · 写入前中断"][scenario]:seen.has("event")?"2.2.4 – 2.2.5 · 结果反馈":seen.has("parse")?"2.2.1 – 2.2.3 · 工具调用":"2.1 · Harness 与运行循环";
   for (const id of ["title","note","value"]) $("#"+id).textContent=step[id];
   $("#variable").textContent=step.key;
   $("article").classList.toggle("bad",step.bad);
@@ -253,7 +344,7 @@ function render() {
   $("#next").disabled=!!step.choice||index===steps.length-1;
   $("#play").disabled=!!step.choice;
   $("#play").textContent=step.choice?"等待选择":timer?"Ⅱ 暂停":$("#next").disabled?"▶ 再播放":"▶ 播放流程";
-  if(!recovery) {
+  if(!recovery && !mcpStage) {
     $("#nmsg").textContent=messageCount(seen);
     $("#nevt").textContent=Number(seen.has("event"));
     const records=["system   你是旅行规划助手…","user     读取 A.md 中的旅行偏好和 B.md 中的行程约束…"];
@@ -297,19 +388,21 @@ $("#history").ontoggle=()=>{
 };
 let buttons;
 function selectStage(){
-  recovery=location.hash!=="#registry";
-  const hash=recovery?"#recovery":"#registry";
+  recovery=location.hash==="#recovery";
+  mcpStage=!recovery && location.hash!=="#registry";
+  const hash=mcpStage?"#mcp":recovery?"#recovery":"#registry";
+  $("#graph").setAttribute("aria-label",mcpStage?"宿主、执行入口与服务之间的调用时序":recovery?"行程保存与恢复":"智能体工具调用循环");
   document.querySelectorAll(".stage,#compact a").forEach(a=>a.toggleAttribute("aria-current",a.hash===hash));
-  const labels=recovery?["正常保存","版本冲突","反馈丢失","写入前中断"]:["正常读取","参数错误","文件不存在"];
+  const labels=mcpStage?["本地直读","MCP 读取","文件不存在","地图路线"]:recovery?["正常保存","版本冲突","反馈丢失","写入前中断"]:["正常读取","参数错误","文件不存在"];
   $(".scenarios").innerHTML=labels.map(label=>"<button>"+label+"</button>").join("");
   $("#history").open=false;
-  $("#history summary").innerHTML=recovery?"查看历史变量 · 模拟轨迹":'messages <b id="nmsg"></b>　 ·　events <b id="nevt"></b>';
+  $("#history summary").innerHTML=mcpStage?"查看调用数据 · 模拟轨迹":recovery?"查看历史变量 · 模拟轨迹":'messages <b id="nmsg"></b>　 ·　events <b id="nevt"></b>';
   buttons=document.querySelectorAll(".scenarios button");
   buttons.forEach((button,i)=>button.onclick=()=>{
     scenario=i;
     buttons.forEach(b=>b.setAttribute("aria-pressed",b===button));
     strategy=null;
-    steps=recovery?replay():sequence();
+    steps=mcpStage?mcpSequence():recovery?replay():sequence();
     move(0);
   });
   buttons[0].click();

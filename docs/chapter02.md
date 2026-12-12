@@ -4,7 +4,7 @@
 
 先跟着第一章的老任务走一遍。模型想知道旅客每天愿意去几个地方，于是请求读取 [A.md](../travel_assistant/documents/A.md)。沿着这条请求，看看程序在哪里选中函数、检查参数，又怎样把旅行偏好送回模型。
 
-本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.3 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)。
+本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.4 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery) 和 [2.4 MCP 接入](#mcp)。
 
 ## 2.1.1　循环如何接上工具
 
@@ -192,7 +192,7 @@ with lock:
 
 ### 2.3.2 四个工具，一个循环
 
-[main.py](../travel_assistant/main.py) 将本次运行目录交给 [harness.py](../travel_assistant/harness.py#L20-L34)。在原有读资料、搜网页的工具旁边，新增一行登记。
+[main.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/027eade950b25f0967404c6abceb140ca87332b9/travel_assistant/main.py) 将本次运行目录交给 [harness.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/027eade950b25f0967404c6abceb140ca87332b9/travel_assistant/harness.py#L20-L34)。在原有读资料、搜网页的工具旁边，新增一行登记。
 
 ```python
 register_plan_tools(registry, output)
@@ -240,3 +240,105 @@ def lose_first_reply(**arguments):
 - 幂等键让服务端识别多次尝试是否属于同一个操作。服务端需要记录并核对它，同时保证去重记录和业务修改一致。本节的行程工具只做版本检查。
 
 图里的“增加 5”如果执行两次，计数会从 0 变成 10。想一想，如果第二次调用沿用第一次的 `tool_call_id`，服务端从未检查过这个字段，它能避免第二次累加吗？
+
+<a id="mcp"></a>
+
+## 2.4 MCP 与能力接入
+
+> **还是同一条 `read_document(name="A.md")` 请求。把读取函数放到另一个进程后，谁把请求送过去，又是谁把结果带回来？**
+
+打开[交互演示](../visualizations/chapter02/demo/index.html#mcp)，先看「本地直读」，再切到「MCP 读取」。两次都从登记表取出 `handler`，留意下一行代码在哪个进程里执行。
+
+### 2.4.1 模型提出请求，宿主选择执行入口
+
+在 [registry.py](../travel_assistant/registry.py#L35-L40) 里，执行器依然走这三行。
+
+```python
+_, schema, handler = self.tools[name]
+Draft202012Validator(schema).validate(arguments)
+result = handler(**arguments)
+```
+
+模型通过 Function Calling 给出工具名和参数。旅行助手作为**宿主**，先检查参数，再调用登记的函数。默认情况下，`handler` 直接指向本地 `read_document`。加上 `--mcp`，它指向客户端的 `read_remote`，由客户端通过 MCP 请求资料服务执行读取。
+
+本节把“读取文件”发布为工具（Tools）。MCP 也支持资源（Resources）和提示模板（Prompts），本例只用到了工具接口。
+
+### 2.4.2 哪个进程真正打开了 A.md？
+
+![图 2-5 先获取定义，再通过同一会话调用资料工具](https://raw.githubusercontent.com/datawhalechina/how-agentic/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/assets/chapter02/zh/02-05_MCP%E8%B5%84%E6%96%99%E6%9C%8D%E5%8A%A1%E6%8E%A5%E5%85%A5-75fbb12d.svg)
+
+沿图的下半部分看 [documents_server.py](../travel_assistant/plugins/documents_server.py#L9-L20)。客户端启动本机子进程，通过标准输入输出（stdio）与它交换协议消息。
+
+```python
+@server.tool()
+def read_document(name: str) -> dict[str, Any]:
+    """按相对路径读取旅行资料目录中的 UTF-8 文件。"""
+    return read_local_document(name)
+```
+
+`read_local_document` 是 [travel_tools.py 中读取函数](../travel_assistant/travel_tools.py#L6-L20) 的别名。打开文件、检查路径、读取正文都发生在子进程。它收到工具名和参数，无需知道用户的完整对话。
+
+### 2.4.3 为什么工具已经登记，还要保持连接？
+
+回到图的上半部分。[mcp_bridge.py](../travel_assistant/plugins/mcp_bridge.py#L18-L45) 中，客户端先初始化会话，再取工具清单。
+
+```python
+await session.initialize()
+tools = await session.list_tools()
+definition = next(t for t in tools.tools if t.name == "read_document")
+```
+
+此时 `tools/list` 只取回定义，文件还没打开。资料服务只发布一个工具，客户端将它的参数规则和本地转发函数配成一条记录。
+
+```python
+registry.add(definition.name, definition.description or "读取旅行资料",
+             definition.inputSchema, read_remote)
+yield
+```
+
+执行到 `yield`，会话仍然开着。[harness.py](../travel_assistant/harness.py#L32-L55) 在这个范围内运行原来的同步循环。
+
+```python
+return await asyncio.to_thread(
+    agent_loop, messages, model, registry.execute, 20 if maps else 10,
+)
+```
+
+等模型请求读取时，工作线程里的 `read_remote` 才发起 `tools/call`。下面的 `loop` 指负责通信的异步事件循环，`agent_loop` 则负责推进旅行任务。
+
+```python
+future = asyncio.run_coroutine_threadsafe(
+    session.call_tool("read_document", arguments), loop,
+)
+```
+
+工作线程等待结果时，事件循环仍能处理通信。客户端先查 `isError`，成功后优先取 `structuredContent`，没有结构化结果时再提取文本。[行动循环](../travel_assistant/loop.py#L11-L14) 仍用原请求的 `tool_call_id` 回填结果。等整个循环退出，宿主才关闭会话。
+
+试着切换到「文件不存在」。发现工具、发起调用都能成功，读取却失败了。把这种失败当成空正文，模型就会误以为旅客没写偏好。
+
+### 2.4.4 从本机资料到远程地图
+
+[实验 2-3](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-3_mcp_connection/README.md) 要求从龙翔桥地铁站出发，依次走到断桥残雪、平湖秋月。配套仓库将这项任务放在 [main.py 的 ROUTE_TASK](../travel_assistant/main.py#L30-L32)，通过 `--maps` 选择。两个服务可独立接入。
+
+地图服务通过 HTTP 通信。[maps.py](../travel_assistant/plugins/maps.py#L46-L58) 会继续取下一页，直到服务端不再给出游标。
+
+```python
+while True:
+    page = await session.list_tools(cursor=cursor)
+    definitions.extend(page.tools)
+    cursor = page.nextCursor
+    if not cursor:
+        break
+register_remote(registry, session, definitions)
+```
+
+[register_remote](../travel_assistant/plugins/maps.py#L12-L34) 只登记地点搜索、地点详情、地理编码和步行规划四个工具。沿着一次查询，检查每一步能为下一步提供什么。
+
+| 模型请求 | 拿到的依据 | 接下来检查什么 |
+| --- | --- | --- |
+| `maps_text_search` | 候选地点与 POI ID | 名称、城市是否匹配，候选是否指向停车场 |
+| `maps_search_detail` | 具体地点和坐标 | 所选入口能否作为步行端点 |
+| `maps_direction_walking` | 一段路线的距离和预计时间 | 业务状态、起终点、单位是否正确 |
+| `save_plan` → `read_plan` | 真实写入的行程 | 两段距离之和、站点顺序和来源是否保留 |
+
+如果第一段能查到，第二段只返回错误，助手可以确认多长的步行距离？回看 `maps.py` 里的 `ok` 和 `data`，为什么仅凭外层 `ok=True` 还不能给出全程总数？
