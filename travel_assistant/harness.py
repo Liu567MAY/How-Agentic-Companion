@@ -1,5 +1,6 @@
-"""第 2.5 节教学重建：按需加载旅行指南，复用已有工具和行动循环。"""
+"""第 2.6 节教学重建：在同一登记表上控制工具可见范围。"""
 import asyncio
+import json
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from loop import agent_loop
@@ -29,7 +30,7 @@ def create_registry(search_client, output, *, maps=False):
 
 
 @asynccontextmanager
-async def assemble(search_client, output, *, mcp=False, maps=False, skill=False):
+async def assemble(search_client, output, *, mcp=False, maps=False, skill=False, discovery=False):
     registry = create_registry(search_client, output, maps=maps)
     hint = ""
     if skill:
@@ -46,16 +47,27 @@ async def assemble(search_client, output, *, mcp=False, maps=False, skill=False)
         if maps:
             from plugins.maps import map_service
             await stack.enter_async_context(map_service(registry))
+        if discovery:
+            from plugins.discovery import register_discovery
+            hint = (hint + "\n" + register_discovery(registry)).strip()
         yield registry, hint
 
 
-async def run_agent(messages, config, search_client, output, *, mcp=False, maps=False, skill=False):
-    async with assemble(search_client, output, mcp=mcp, maps=maps, skill=skill) as (registry, hint):
+async def run_agent(messages, config, search_client, output, *, mcp=False, maps=False, skill=False, discovery=False):
+    async with assemble(
+        search_client, output, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
+    ) as (registry, hint):
         if hint:
             messages[0]["content"] += "\n" + hint
 
         def model(current):
-            return call_model(current, config, registry.definitions())
+            tools = registry.definitions()
+            with (output / "requests.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({"messages": current, "tools": tools}, ensure_ascii=False) + "\n")
+            reply, usage = call_model(current, config, tools)
+            with (output / "usage.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(usage, ensure_ascii=False) + "\n")
+            return reply
 
         # 同步循环在工作线程等待结果，让事件循环继续处理 MCP 请求。
         return await asyncio.to_thread(

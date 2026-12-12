@@ -10,6 +10,7 @@ class ToolRegistry:
         self.calls = 0
         self.max_tools = max_tools
         self.events = []
+        self.visible = None  # None 表示全部提供；集合表示本轮已加载的工具。
 
     def add(self, name, description, parameters, handler):
         if name in self.tools:
@@ -23,6 +24,7 @@ class ToolRegistry:
                 "name": name, "description": description, "parameters": schema,
             }}
             for name, (description, schema, _) in self.tools.items()
+            if self.visible is None or name in self.visible
         ]
 
     def execute(self, call):
@@ -35,6 +37,8 @@ class ToolRegistry:
             request = call["function"]
             name = request["name"]
             arguments = json.loads(request["arguments"])
+            if self.visible is not None and name not in self.visible:
+                raise ValueError("工具尚未加载")
             _, schema, handler = self.tools[name]
             Draft202012Validator(schema).validate(arguments)
             result = handler(**arguments)
