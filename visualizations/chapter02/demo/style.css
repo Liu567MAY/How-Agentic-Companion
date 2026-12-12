@@ -98,3 +98,5 @@ pre b{color:#cf222e;font-weight:400}pre u{color:#0a3069;text-decoration:none}pre
   #compact a{font-size:12px;padding:4px 9px;border-radius:5px}
 }
 @media(max-width:500px){.scenarios button{padding-inline:5px}.scenarios{gap:0}}
+
+@media(max-width:520px){#compact{gap:3px;flex-wrap:wrap}#compact a{padding:4px 5px;font-size:11px}}

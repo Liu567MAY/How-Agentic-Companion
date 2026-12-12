@@ -30,6 +30,7 @@ TASK = (
 ROUTE_TASK = ("查询杭州龙翔桥地铁站、断桥残雪、平湖秋月的准确地点，按这个顺序查询两段步行路线。"
         "列出各段起终点、距离、预计时间和总距离，标明数据来源。保存 itinerary.md 并回读。"
         "只使用地图与文件工具，不查网页，不需要读取 A.md、B.md。")
+CHECK_TASK = ROUTE_TASK + " 本次步行上限为三公里；保留龙翔桥出发和断桥，若超限可以删去最后一站，重新核对并保留改前改后对照。"
 SYSTEM = (
     "你是旅行规划助手。先读取用户指定的资料，再按偏好与约束搜索。"
     "搜索最多 4 次，优先查官方资料，不把用户私人信息放入搜索关键词。"
@@ -40,13 +41,7 @@ SYSTEM = (
 )
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mcp", action="store_true", help="通过独立的 MCP 资料服务读取文件")
-    parser.add_argument("--maps", action="store_true", help="接入高德地图，默认执行实验 2-3")
-    parser.add_argument("--task", help="替换本次任务")
-    args = parser.parse_args()
-    config = load_config(args.maps)
+def run_once(args, config, output, task, *, skill):
     search_client = None
     system = SYSTEM
     if args.maps:
@@ -56,26 +51,51 @@ def main():
     else:
         from tavily import TavilyClient
         search_client = TavilyClient(api_key=config["TAVILY_API_KEY"])
-    task = args.task or (ROUTE_TASK if args.maps else TASK)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
 
-    output = ROOT / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
     print("本次输出目录：", output)
     try:
         answer = asyncio.run(run_agent(
-            messages, config, search_client, output, mcp=args.mcp, maps=args.maps,
+            messages, config, search_client, output, mcp=args.mcp, maps=args.maps, skill=skill,
         ))
         (output / "answer.md").write_text(answer, encoding="utf-8")
         print(answer)
     except Exception as exc:
         # 远程服务异常可能包含请求地址，避免直接输出。
-        raise SystemExit(f"运行停止（{type(exc).__name__}）。请检查本次 messages.json。") from None
+        print(f"运行停止（{type(exc).__name__}）。请检查本次 messages.json。")
+        return False
     finally:
         # 正常结束或发生错误时，都保留已经发生的请求与反馈。
         (output / "messages.json").write_text(
             json.dumps(messages, ensure_ascii=False, indent=2), encoding="utf-8",
         )
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mcp", action="store_true", help="通过独立的 MCP 资料服务读取文件")
+    parser.add_argument("--maps", action="store_true", help="接入高德地图，默认执行实验 2-3")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--skill", action="store_true", help="提供 travel-plan 指南，按需加载")
+    mode.add_argument("--compare-skill", action="store_true", help="实验 2-4：用相同地图任务对照两组行程")
+    parser.add_argument("--task", help="替换本次任务")
+    args = parser.parse_args()
+    if args.compare_skill:
+        args.maps = True
+    config = load_config(args.maps)
+    output = ROOT / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    if args.compare_skill:
+        task = args.task or CHECK_TASK
+        baseline = run_once(args, config, output / "baseline", task, skill=False)
+        guided = run_once(args, config, output / "guided", task, skill=True)
+        if not (baseline and guided):
+            raise SystemExit("对照未完成，请分别核对两组记录。")
+    else:
+        task = args.task or (ROUTE_TASK if args.maps else TASK)
+        if not run_once(args, config, output, task, skill=args.skill):
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

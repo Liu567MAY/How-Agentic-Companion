@@ -4,7 +4,7 @@
 
 先跟着第一章的老任务走一遍。模型想知道旅客每天愿意去几个地方，于是请求读取 [A.md](../travel_assistant/documents/A.md)。沿着这条请求，看看程序在哪里选中函数、检查参数，又怎样把旅行偏好送回模型。
 
-本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.4 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery) 和 [2.4 MCP 接入](#mcp)。
+本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.5 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)、[2.4 MCP 接入](#mcp) 和 [2.5 Skill 加载与采用](#skill)。
 
 ## 2.1.1　循环如何接上工具
 
@@ -296,7 +296,7 @@ registry.add(definition.name, definition.description or "读取旅行资料",
 yield
 ```
 
-执行到 `yield`，会话仍然开着。[harness.py](../travel_assistant/harness.py#L32-L55) 在这个范围内运行原来的同步循环。
+执行到 `yield`，会话仍然开着。[harness.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/ca55dc9db2f9733b0c80b7cb1feda9b00b6a0417/travel_assistant/harness.py#L32-L55) 在这个范围内运行原来的同步循环。
 
 ```python
 return await asyncio.to_thread(
@@ -342,3 +342,84 @@ register_remote(registry, session, definitions)
 | `save_plan` → `read_plan` | 真实写入的行程 | 两段距离之和、站点顺序和来源是否保留 |
 
 如果第一段能查到，第二段只返回错误，助手可以确认多长的步行距离？回看 `maps.py` 里的 `ok` 和 `data`，为什么仅凭外层 `ok=True` 还不能给出全程总数？
+
+<a id="skill"></a>
+
+## 2.5 Agent Skills 与能力组织
+
+> **消息里出现了 `load_skill`，就能说明助手按指南检查过行程吗？**
+
+沿用上一节的三站路线。旅客补充了一个条件：全程步行不超过 3 公里，必须保留龙翔桥和断桥，超限时可以去掉平湖秋月。
+
+在[交互演示](../visualizations/chapter02/demo/index.html#skill)中，先看「加载后采用」，再看「加载后漏查」。两次读取的是同一份指南。试着找出后续记录从哪里开始不同。
+
+### 2.5.1 地图给出距离，指南告诉助手怎样核对
+
+打开 [travel-plan/SKILL.md](../travel_assistant/plugins/skills/travel-plan/SKILL.md)，直接看第 4 条。
+
+> 总距离超过上限时，提出减少地点或缩短路线的方案。重新查询改后路线，保留改前与改后的数据；若必须保留的地点使要求无法满足，说明冲突并请求选择。
+
+假设地图给出的两段距离分别为 1,900 米和 1,400 米。总计 3,300 米，超过上限 300 米。删除最后一站之后，旧记录里已经有第一段的距离，为什么还要再查一次？
+
+这条指导要求留下调整后的查询依据。把最后一站从文字里删掉，只能说明方案改了。要判断助手有没有复核，需要找到调整后的地图请求、返回数据和保存结果。这里的距离仅用于演示。
+
+### 2.5.2 正文在哪一轮进入模型输入？
+
+![图 2-6 旅行指南通过工具结果进入下一轮输入，后续动作由模型提出](https://raw.githubusercontent.com/datawhalechina/how-agentic/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/assets/chapter02/zh/05_Skill%E5%8A%A0%E8%BD%BD%E4%B8%8E%E9%87%87%E7%94%A8-c3b7edf0.svg)
+
+**第一步，告诉模型有这份指南。** 在 [harness.py](../travel_assistant/harness.py#L32-L55) 中，`assemble` 将简短提示随登记表交回 `run_agent`。
+
+```python
+hint = ""
+if skill:
+    from plugins.skill import register_skill
+    hint = register_skill(registry)
+```
+
+```python
+if hint:
+    messages[0]["content"] += "\n" + hint
+```
+
+第一条系统消息里现在有指南的名称、用途和读取方法。这里的提示由 [register_skill](../travel_assistant/plugins/skill.py#L7-L17) 直接返回。程序只认识随项目提供的 `travel-plan`，没有扫描目录或提前读取正文。
+
+**第二步，模型请求指南。** 当模型发出 `load_skill(name="travel-plan")`，登记表先检查名称，再执行下面的函数。
+
+```python
+def load_skill(name):
+    return {"ok": True, "name": name, "text": skill.read_text(encoding="utf-8")}
+```
+
+**第三步，正文进入消息。** [loop.py](../travel_assistant/loop.py#L10-L14) 和处理地图结果时一样，追加一条工具消息。
+
+```python
+result = run_tool(call)
+messages.append({
+    "role": "tool", "tool_call_id": call["id"], "content": result,
+})
+```
+
+下一轮模型才能看到 `text` 里的六条指导。到这里为止，加载函数只读了一个文件。要查询地图、写行程、回读核对，模型还得分别请求对应工具。
+
+### 2.5.3 固定任务，对照两份行程
+
+`--skill` 提供指南，`--mcp` 切换资料读取入口，`--maps` 接入地图服务。三者可以组合。只开 `--skill` 时，即使指南提到了地图，也不会多出查询路线的工具。
+
+[实验 2-4](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-4_skill_adoption/README.md) 在两组中都开启地图。配套仓库将对照入口整合在 [main.py](../travel_assistant/main.py#L76-L98)，从仓库根目录执行 `python travel_assistant/main.py --compare-skill` 对应下面三行。
+
+```python
+task = args.task or CHECK_TASK
+baseline = run_once(args, config, output / "baseline", task, skill=False)
+guided = run_once(args, config, output / "guided", task, skill=True)
+```
+
+先对照两个目录的 `itinerary.md`，再按下面的顺序检查各自的 `messages.json`。
+
+| 想确认什么 | 到哪里找证据 |
+| --- | --- |
+| 指南是否读到 | 将 `load_skill` 请求和同一 `tool_call_id` 的成功结果配对，检查正文 |
+| 原路线是否超限 | 核对地点、分段距离和单位，再算总和 |
+| 超限后有没有复查 | 看调整后是否再次请求步行路线，业务结果是否有效 |
+| 保存结果是否符合要求 | 回读行程，检查必留地点、改前改后数据和来源 |
+
+如果两组都满足约束，能否把成功归因于 Skill？如果只有一组超限，两组查询的地点和入口是否相同？

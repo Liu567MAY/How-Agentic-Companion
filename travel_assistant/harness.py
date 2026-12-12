@@ -1,4 +1,4 @@
-"""第 2.4 节教学重建：资料与地图服务的连接覆盖整个行动循环。"""
+"""第 2.5 节教学重建：按需加载旅行指南，复用已有工具和行动循环。"""
 import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager
 
@@ -29,8 +29,13 @@ def create_registry(search_client, output, *, maps=False):
 
 
 @asynccontextmanager
-async def assemble(search_client, output, *, mcp=False, maps=False):
+async def assemble(search_client, output, *, mcp=False, maps=False, skill=False):
     registry = create_registry(search_client, output, maps=maps)
+    hint = ""
+    if skill:
+        from plugins.skill import register_skill
+        hint = register_skill(registry)
+
     async with AsyncExitStack() as stack:
         if mcp:
             from plugins.mcp_bridge import document_service
@@ -41,11 +46,14 @@ async def assemble(search_client, output, *, mcp=False, maps=False):
         if maps:
             from plugins.maps import map_service
             await stack.enter_async_context(map_service(registry))
-        yield registry
+        yield registry, hint
 
 
-async def run_agent(messages, config, search_client, output, *, mcp=False, maps=False):
-    async with assemble(search_client, output, mcp=mcp, maps=maps) as registry:
+async def run_agent(messages, config, search_client, output, *, mcp=False, maps=False, skill=False):
+    async with assemble(search_client, output, mcp=mcp, maps=maps, skill=skill) as (registry, hint):
+        if hint:
+            messages[0]["content"] += "\n" + hint
+
         def model(current):
             return call_model(current, config, registry.definitions())
 
