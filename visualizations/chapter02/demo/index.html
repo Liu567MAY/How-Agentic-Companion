@@ -15,14 +15,18 @@
 <nav>
 <a class="chapter" href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01" target="_blank" rel="noopener"><i>1</i>认识智能体 ↗<small>chapter-01</small></a>
 <div class="chapter current"><i>2</i>工具与执行<small>Chapter 02</small></div>
-<div class="stage">2.1 – 2.2<strong>工具登记与统一执行</strong><small>教学重建 · 当前节点</small></div>
+<div class="stages">
+<a class="stage" href="#registry">2.1 – 2.2<strong>工具登记与统一执行</strong></a>
+<a class="stage" href="#recovery">2.3<strong>工具执行与恢复</strong></a>
+</div>
 <div class="future">后续小节</div>
-<p>2.3　结果与恢复</p><p>2.4　MCP 接入</p><p>2.5　Skill 加载</p><p>2.6　工具发现</p>
+<p>2.4　MCP 接入</p><p>2.5　Skill 加载</p><p>2.6　工具发现</p>
 </nav>
 <a class="guide" href="../../../docs/chapter02.md" target="_blank">阅读第二章导读 ↗</a>
 </aside>
 <section class="runtime">
 <h3>Visual runtime <span id="section"></span></h3>
+<div id="compact"><a href="#registry">2.1 – 2.2 工具登记</a><a href="#recovery">2.3 执行与恢复</a></div>
 <div class="scenarios" aria-label="模拟场景">
 <button aria-pressed="true">正常读取</button><button aria-pressed="false">参数错误</button><button aria-pressed="false">文件不存在</button>
 </div>
@@ -30,6 +34,7 @@
 <svg id="graph" role="img" aria-label="消息送入模型，模型请求执行工具，工具结果回到消息" viewBox="0 0 600 342"></svg>
 </div>
 <article>
+<div id="choice" hidden><button id="retry">原样重试</button> <button id="read">先回读</button></div>
 <div class="controls"><button id="prev">← 上一步</button><button id="play">▶ 播放流程</button><button id="next">下一步 →</button><button id="reset">重新开始</button><code id="count"></code></div>
 <div class="meter"><div></div></div>
 <div aria-live="polite"><h2 id="title"></h2><div id="note"></div></div>
@@ -44,5 +49,5 @@
 <div class="caption">travel_assistant / 教学重建快照　·　<a href="https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/travel_assistant" target="_blank" rel="noopener">上游 2e7ad3f ↗</a></div>
 </section>
 </main>
-<details id="trace"><summary>EXECUTION TRACE　<span id="total"></span><small>模拟轨迹 · 本次工具调用</small></summary><div id="log"></div></details>
+<details id="trace"><summary>EXECUTION TRACE　<span id="total"></span><small>模拟轨迹 · 当前场景</small></summary><div id="log"></div></details>
 </body></html>

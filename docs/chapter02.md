@@ -4,7 +4,7 @@
 
 先跟着第一章的老任务走一遍。模型想知道旅客每天愿意去几个地方，于是请求读取 [A.md](../travel_assistant/documents/A.md)。沿着这条请求，看看程序在哪里选中函数、检查参数，又怎样把旅行偏好送回模型。
 
-本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.2 节**。配套代码按教学顺序重建了这个中间版本，目前只接入读取资料和搜索网页两个工具。
+本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.3 节**。先读 [728c536](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)。
 
 ## 2.1.1　循环如何接上工具
 
@@ -17,7 +17,7 @@ if name == "read_document" and isinstance(args, dict) and set(args) == {"name"}:
 
 第一章已经把执行工具的细节放在循环外面了。麻烦在于，每增加一个工具，既要在 `TOOLS` 里写给模型看的说明，又要在 `run_tool` 里加一个对应的分支。如果两处对参数名的约定不同，模型照着说明发出的请求也会失败。
 
-第二章把这两处约定放到一起。先看 [harness.py 中的 run_agent](../travel_assistant/harness.py#L26-L32) 怎样连接模型、工具和循环。
+第二章把这两处约定放到一起。先看 [harness.py 中的 run_agent](https://github.com/Liu567MAY/How-Agentic-Companion/blob/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant/harness.py#L26-L32) 怎样连接模型、工具和循环。
 
 ```python
 def run_agent(messages, config, search_client):
@@ -38,7 +38,7 @@ def run_agent(messages, config, search_client):
 
 ## 2.1.2～2.1.3　同一条登记记录，谁能看到什么？
 
-回到 [create_registry](../travel_assistant/harness.py#L8-L23)，找到读取工具的登记位置。
+回到 [create_registry](https://github.com/Liu567MAY/How-Agentic-Companion/blob/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant/harness.py#L8-L23)，找到读取工具的登记位置。
 
 ```python
 registry.add("read_document", "读取资料目录内的 UTF-8 文本文件，返回文件名和正文。",
@@ -154,6 +154,93 @@ for call in calls:
 1. 如果只保留 `events.append(...)`，删掉循环里追加工具消息的代码，下一轮模型还能看到 `A.md` 的正文吗？
 2. 如果登记工具时把参数名从 `name` 改成 `path`，读取函数仍然接收 `name`，一条符合新规则的请求会在哪一行失败？
 
+<a id="recovery"></a>
+
+## 2.3 工具执行与恢复
+
+> **助手说保存失败了，磁盘上的行程到底变了没有？**
+
+在[交互演示](../visualizations/chapter02/demo/index.html#recovery)里选「反馈丢失」，等程序停下，分别试一次「原样重试」和「先回读」。留意两个值，调用方手里的 `expected_version` 和磁盘上文件的版本。
+
+### 2.3.1 第一次保存要带什么版本？
+
+先从 [plan_tools.py 的 snapshot](../travel_assistant/plan_tools.py#L24-L34) 看起。`read_plan` 在锁内读取文件快照。
+
+```python
+def snapshot(path):
+    if not path.exists():
+        return {"ok": True, "exists": False, "version": "missing", "text": ""}
+    content = path.read_bytes()
+    return {"ok": True, "exists": True,
+            "version": hashlib.sha256(content).hexdigest(),
+            "text": content.decode("utf-8")}
+```
+
+首次读取成功，`exists` 却为假。这两个字段分别说明读取操作完成了、文件还没创建。于是第一次保存传入 `expected_version="missing"`，意思是“仅当文件还不存在时才写入”。
+
+再看 [save_plan](../travel_assistant/plan_tools.py#L36-L53) 的入口。
+
+```python
+with lock:
+    current = snapshot(path)
+    if current["version"] != expected_version:
+        return {"ok": False, "error": "version_conflict",
+                "message": "行程已变化，请重新读取后修改。"}
+```
+
+版本相同才会继续。程序先把正文完整写到同目录的临时文件，再执行 `os.replace(temporary, path)`。共用这把锁的读写调用会依次执行，外部编辑器仍可能修改文件。版本取决于文件字节，相同正文可以得到相同版本。
+
+### 2.3.2 四个工具，一个循环
+
+[main.py](../travel_assistant/main.py) 将本次运行目录交给 [harness.py](../travel_assistant/harness.py#L20-L34)。在原有读资料、搜网页的工具旁边，新增一行登记。
+
+```python
+register_plan_tools(registry, output)
+```
+
+它把 `read_plan` 和 `save_plan` 限定到本次目录的 `itinerary.md`。[循环](../travel_assistant/loop.py) 仍按模型返回的请求逐个执行。读版本、保存、回读的顺序由任务提示引导，程序没有强制要求模型完成这三步。
+
+检查一次交付时，可以在 `messages.json` 里按 `tool_call_id` 对上请求和结果，再打开 `itinerary.md` 核对正文。`answer.md` 保存的是助手最后说的话。即使版本匹配，也要检查返程时间、预算和来源。
+
+### 2.3.3 用户刚补充的返程要求去哪了？
+
+[实验 2-1](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-1_validation_update/run_experiment.py) 先写入“上午参观，下午散步。”。下面用真实内容哈希的前八位标记版本，调用工具时应传完整值。
+
+| 操作 | 拦截或放行的位置 | 磁盘版本 |
+| --- | --- | --- |
+| 提交 `text=42` | `registry.execute` 校验失败，未进入保存函数 | `423b1a07` |
+| 用户补上“16:00 前返程” | 版本匹配，完成替换 | `9902fee4` |
+| 助手拿旧版本改成室内活动 | 字段合法，`save_plan` 返回 `version_conflict` | `9902fee4` |
+| 回读、合并两项要求再保存 | 使用最新版本，通过检查 | `64adb3eb` |
+
+只把请求里的版本改成最新值，会发生什么？写入会通过，但如果正文仍然只有“下午改为室内活动。”，返程要求就丢了。回读后还要合并正文。
+
+### 2.3.4 同一条失败反馈，两种文件状态
+
+[实验 2-2](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-2_result_recovery/run_experiment.py) 给保存函数包了一层。注意异常发生在第几行。
+
+```python
+def lose_first_reply(**arguments):
+    # 保存真实发生；异常只模拟反馈在返回途中丢失，不模拟网络服务。
+    result = save(**arguments)
+    registry.tools["save_plan"] = (description, schema, save)
+    raise TimeoutError("实验注入：保存结果没有返回")
+```
+
+工具已经写入“第二天 16:00 前返程。”，执行器却只能返回失败提示。此时原样重试仍带着 `missing`，会收到版本冲突。先回读就能看到正文已经符合目标，无需再写。
+
+把故障移到保存之前，调用方看到的提示一样，回读却得到 `missing`。这个本地实验里可以据此重新创建文件。远程服务可能有查询延迟，还要遵循服务自身的确认与去重规则。
+
+![上游图 2-4：请求未到达和响应丢失时，调用方都观察到超时，实际计数不同](https://raw.githubusercontent.com/datawhalechina/how-agentic/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/assets/chapter02/zh/02-04_%E6%9C%AA%E7%9F%A5%E7%BB%93%E6%9E%9C%E4%B8%8E%E6%81%A2%E5%A4%8D-9f4e7b52.svg)
+
+### 2.3.5 哪一个标识能阻止重复执行？
+
+- `tool_call_id` 把一条工具消息和对应请求配对。
+- `expected_version` 检查这次修改依据的文件内容是否仍然有效。
+- 幂等键让服务端识别多次尝试是否属于同一个操作。服务端需要记录并核对它，同时保证去重记录和业务修改一致。本节的行程工具只做版本检查。
+
+图里的“增加 5”如果执行两次，计数会从 0 变成 10。想一想，如果第二次调用沿用第一次的 `tool_call_id`，服务端从未检查过这个字段，它能避免第二次累加吗？
+
 ---
 
-正文与插图参考 Datawhale [《从零开始设计智能体》第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)，配套实现参考[上游旅行助手](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/travel_assistant)。两幅图均引用上游提交 `2e7ad3f` 的原图。原项目采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。
+正文与插图参考 Datawhale [《从零开始设计智能体》第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)，配套实现参考[上游旅行助手](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/travel_assistant)。三幅图均引用上游提交 `2e7ad3f` 的原图。原项目采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。
