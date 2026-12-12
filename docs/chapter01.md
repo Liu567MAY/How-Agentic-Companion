@@ -4,7 +4,7 @@
 
 一个旅行助手接到“安排杭州两日游”后，需要先知道旅客的偏好，再查找景点和交通信息，最后整理行程。模型能提出要做什么，但读取文件和搜索网页需要程序来执行。连接二者的，就是这一章的 **Agent Loop（智能体循环）**。
 
-这份导读对应原教程[第 1 章](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/docs/zh/part01/chapter01.md)，重点带读 [main.py](../travel_assistant/main.py) 中的旅行助手。读者无需运行代码，也可以沿着任务、工具和消息的流转理解整个过程。
+这份导读对应原教程[第 1 章](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/docs/zh/part01/chapter01.md)，重点带读 [main.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-01/travel_assistant/main.py) 中的旅行助手。读者无需运行代码，也可以沿着任务、工具和消息的流转理解整个过程。
 
 ## 先看全貌
 
