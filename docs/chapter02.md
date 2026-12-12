@@ -4,7 +4,7 @@
 
 先跟着第一章的老任务走一遍。模型想知道旅客每天愿意去几个地方，于是请求读取 [A.md](../travel_assistant/documents/A.md)。沿着这条请求，看看程序在哪里选中函数、检查参数，又怎样把旅行偏好送回模型。
 
-本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.5 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)、[2.4 MCP 接入](#mcp) 和 [2.5 Skill 加载与采用](#skill)。
+本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.6 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)、[2.4 MCP 接入](#mcp)、[2.5 Skill 加载与采用](#skill) 和 [2.6 工具选择与组合](#discovery)。
 
 ## 2.1.1　循环如何接上工具
 
@@ -47,7 +47,7 @@ registry.add("read_document", "读取资料目录内的 UTF-8 文本文件，返
 
 首尾两个 `read_document` 很容易看混。带引号的是模型可以填写的工具名，末尾的是本地 Python 函数。中间的说明和参数规则告诉模型什么时候用、该传什么。
 
-[ToolRegistry.add](../travel_assistant/registry.py#L14-L26) 用工具名作为键，保存另外三项。
+[ToolRegistry.add](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/registry.py#L14-L26) 用工具名作为键，保存另外三项。
 
 ```python
 self.tools[name] = (description, parameters, handler)
@@ -70,7 +70,7 @@ self.tools[name] = (description, parameters, handler)
 }
 ```
 
-把它当作 `call` 传入 [ToolRegistry.execute](../travel_assistant/registry.py#L28-L48)，逐行看数据怎么变。
+把它当作 `call` 传入 [ToolRegistry.execute](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/registry.py#L28-L48)，逐行看数据怎么变。
 
 ```python
 request = call["function"]
@@ -92,7 +92,7 @@ result = handler(**arguments)
 
 | 解析后的参数 | 停在哪一步 | 原因 |
 | --- | --- | --- |
-| `{"name":"A.md","page":1}` | `validate` | [object_schema](../travel_assistant/registry.py#L51-L56) 禁止额外字段，读取函数还没被调用 |
+| `{"name":"A.md","page":1}` | `validate` | [object_schema](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/registry.py#L51-L56) 禁止额外字段，读取函数还没被调用 |
 | `{"name":"missing.md"}` | `read_document` | 参数符合规则，进入函数后才发现目标文件不存在 |
 
 [travel_tools.py 中的 read_document](../travel_assistant/travel_tools.py#L6-L20) 负责检查真实路径和文件。回到成功的那次请求，函数最终返回这个字典。
@@ -109,7 +109,7 @@ return {
 
 ## 2.2.4～2.2.5　让结果跟着请求回到模型
 
-先看 [execute 的末尾](../travel_assistant/registry.py#L46-L48)。程序把结果记入 `events`，再把字典转成字符串返回给循环。
+先看 [execute 的末尾](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/registry.py#L46-L48)。程序把结果记入 `events`，再把字典转成字符串返回给循环。
 
 ```python
 self.events.append({"tool": name, "result": result})
@@ -251,7 +251,7 @@ def lose_first_reply(**arguments):
 
 ### 2.4.1 模型提出请求，宿主选择执行入口
 
-在 [registry.py](../travel_assistant/registry.py#L35-L40) 里，执行器依然走这三行。
+在 [registry.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/registry.py#L35-L40) 里，执行器依然走这三行。
 
 ```python
 _, schema, handler = self.tools[name]
@@ -318,7 +318,7 @@ future = asyncio.run_coroutine_threadsafe(
 
 ### 2.4.4 从本机资料到远程地图
 
-[实验 2-3](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-3_mcp_connection/README.md) 要求从龙翔桥地铁站出发，依次走到断桥残雪、平湖秋月。配套仓库将这项任务放在 [main.py 的 ROUTE_TASK](../travel_assistant/main.py#L30-L32)，通过 `--maps` 选择。两个服务可独立接入。
+[实验 2-3](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-3_mcp_connection/README.md) 要求从龙翔桥地铁站出发，依次走到断桥残雪、平湖秋月。配套仓库将这项任务放在 [main.py 的 ROUTE_TASK](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/main.py#L30-L32)，通过 `--maps` 选择。两个服务可独立接入。
 
 地图服务通过 HTTP 通信。[maps.py](../travel_assistant/plugins/maps.py#L46-L58) 会继续取下一页，直到服务端不再给出游标。
 
@@ -367,7 +367,7 @@ register_remote(registry, session, definitions)
 
 ![图 2-6 旅行指南通过工具结果进入下一轮输入，后续动作由模型提出](https://raw.githubusercontent.com/datawhalechina/how-agentic/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/assets/chapter02/zh/05_Skill%E5%8A%A0%E8%BD%BD%E4%B8%8E%E9%87%87%E7%94%A8-c3b7edf0.svg)
 
-**第一步，告诉模型有这份指南。** 在 [harness.py](../travel_assistant/harness.py#L32-L55) 中，`assemble` 将简短提示随登记表交回 `run_agent`。
+**第一步，告诉模型有这份指南。** 在 [harness.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/harness.py#L32-L55) 中，`assemble` 将简短提示随登记表交回 `run_agent`。
 
 ```python
 hint = ""
@@ -405,7 +405,7 @@ messages.append({
 
 `--skill` 提供指南，`--mcp` 切换资料读取入口，`--maps` 接入地图服务。三者可以组合。只开 `--skill` 时，即使指南提到了地图，也不会多出查询路线的工具。
 
-[实验 2-4](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-4_skill_adoption/README.md) 在两组中都开启地图。配套仓库将对照入口整合在 [main.py](../travel_assistant/main.py#L76-L98)，从仓库根目录执行 `python travel_assistant/main.py --compare-skill` 对应下面三行。
+[实验 2-4](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-4_skill_adoption/README.md) 在两组中都开启地图。配套仓库将对照入口整合在 [main.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/19f2162e32517e7a6a576185d0cae51bf83d8b5e/travel_assistant/main.py#L76-L98)，从仓库根目录执行 `python travel_assistant/main.py --compare-skill` 对应下面三行。
 
 ```python
 task = args.task or CHECK_TASK
@@ -423,3 +423,98 @@ guided = run_once(args, config, output / "guided", task, skill=True)
 | 保存结果是否符合要求 | 回读行程，检查必留地点、改前改后数据和来源 |
 
 如果两组都满足约束，能否把成功归因于 Skill？如果只有一组超限，两组查询的地点和入口是否相同？
+
+<a id="discovery"></a>
+
+## 2.6 工具选择与组合
+
+> **模型已经从目录里看到了 `save_plan`，为什么还保存不了行程？**
+
+打开[交互演示](../visualizations/chapter02/demo/index.html#discovery)，选择「漏加载保存工具」。观察 `save_plan` 从登记到被调用的过程，找出是哪一行阻止了写入。
+
+### 2.6.1 保存和回读为什么分开？
+
+上节的行程有 3 公里步行上限。路线调整好之后，模型可能连续发出 `save_plan` 和 `read_plan` 两个请求。回到 [loop.py](../travel_assistant/loop.py#L10-L14)，看看模型在什么时候能改变主意。
+
+```python
+for call in calls:
+    result = run_tool(call)
+    messages.append({
+        "role": "tool", "tool_call_id": call["id"], "content": result,
+    })
+```
+
+如果模型在同一轮给出了两条请求，循环会依次执行，中间没有再问模型。要让它根据保存结果选择下一步，就得先把结果交回模型。保存成功时可以回读核对，版本冲突时则需要读取新内容、合并修改。
+
+如果业务规定每次成功保存后都要立刻回读，可以把这两步封装在同一个函数里。本节保留独立工具，便于从记录中查清模型到底请求了哪些操作。
+
+### 2.6.2 工具已登记，模型能看到多少？
+
+[实验 2-5](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/2-5_tool_visibility/README.md) 沿用相同的路线任务，两组都接入地图和旅行指南。在 [main.py](../travel_assistant/main.py#L93-L98) 里，唯一改变的开关是 `discovery`。
+
+```python
+full = run_once(args, config, output / "full", task, skill=True)
+demand = run_once(args, config, output / "on_demand", task, skill=True, discovery=True)
+```
+
+**先看首轮。** 全量组有 9 个工具，包括读资料、搜索、行程读写、加载指南和 4 个地图工具。按需组在此基础上登记了第 10 个工具 `discover_tools`，并将 `registry.visible` 设为 `{"discover_tools"}`。于是首轮只发送这一个定义。
+
+**再查目录。** [discovery.py](../travel_assistant/plugins/discovery.py#L4-L15) 的第一个分支直接从登记表取出名称和用途。
+
+```python
+if not names:
+    return {"ok": True, "catalog": [
+        {"name": name, "description": definition[0]}
+        for name, definition in registry.tools.items() if name != "discover_tools"
+    ]}
+```
+
+目录列出了 9 个名字。注意这里直接 `return` 了，`visible` 没有变化。此时在消息中搜索 `save_plan` 能找到它，在下一轮发给模型的 `tools` 里却找不到它。
+
+**选中后再加载。** 假设模型接着请求 `discover_tools(names=["read_plan", "save_plan"])`。
+
+```python
+if any(name not in registry.tools for name in names):
+    return {"ok": False, "error": "unknown_tool", "hint": "先查询目录，再选择其中的工具。"}
+registry.visible.update(names)
+```
+
+这次调用后，可见集合里有发现入口和两个行程工具。若列表里混入一个不存在的名字，整批请求会在更新之前返回。加载 `save_plan` 只拿到了它的参数规则，此时磁盘上还没有新行程。
+
+**最后看两个关口。** [definitions](../travel_assistant/registry.py#L21-L28) 每轮按集合筛选定义。`visible is None` 对应全量模式。
+
+```python
+def definitions(self):
+    return [
+        {"type": "function", "function": {
+            "name": name, "description": description, "parameters": schema,
+        }}
+        for name, (description, schema, _) in self.tools.items()
+        if self.visible is None or name in self.visible
+    ]
+```
+
+即使模型猜对了工具名和参数，[execute](../travel_assistant/registry.py#L37-L46) 在调用函数之前还会检查一次。
+
+```python
+if self.visible is not None and name not in self.visible:
+    raise ValueError("工具尚未加载")
+_, schema, handler = self.tools[name]
+Draft202012Validator(schema).validate(arguments)
+result = handler(**arguments)
+```
+
+这条异常会被执行器捕获，模型收到的是通用错误提示。查原因时，把该轮 `tools` 与实际请求放在一起看。补齐定义后重新请求，保存函数仍然要核对文件版本。
+
+### 怎么比较两组结果？
+
+在仓库根目录执行 `python travel_assistant/main.py --compare-discovery`。对照同一次运行中的 `full/` 和 `on_demand/`，先检查结果，再比较开销。
+
+| 要回答的问题 | 查看哪份记录 |
+| --- | --- |
+| 路线是否选了相同地点、检查了步行上限并保存回读？ | 对照 `itinerary.md` 与 `messages.json` 中的地图和行程结果 |
+| 每轮发给模型哪些完整定义？ | 在 `requests.jsonl` 中逐行查看 `tools` |
+| 查目录、加载定义和实际业务各调用几次？ | 在 `messages.json` 中按请求参数区分，不重复统计反馈 |
+| 首轮少给定义能否降低总用量？ | 对照 `usage.jsonl` 中各轮服务报告的用量。缺失时记为未知 |
+
+如果按需组首轮只给了一个定义，却在后面查了三次目录，还漏掉了回读工具，你会怎样评价这次工具选择？
