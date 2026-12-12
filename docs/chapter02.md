@@ -4,7 +4,7 @@
 
 先跟着第一章的老任务走一遍。模型想知道旅客每天愿意去几个地方，于是请求读取 [A.md](../travel_assistant/documents/A.md)。沿着这条请求，看看程序在哪里选中函数、检查参数，又怎样把旅行偏好送回模型。
 
-本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.3 节**。先读 [728c536](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)。
+本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.3 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)。
 
 ## 2.1.1　循环如何接上工具
 
@@ -240,7 +240,3 @@ def lose_first_reply(**arguments):
 - 幂等键让服务端识别多次尝试是否属于同一个操作。服务端需要记录并核对它，同时保证去重记录和业务修改一致。本节的行程工具只做版本检查。
 
 图里的“增加 5”如果执行两次，计数会从 0 变成 10。想一想，如果第二次调用沿用第一次的 `tool_call_id`，服务端从未检查过这个字段，它能避免第二次累加吗？
-
----
-
-正文与插图参考 Datawhale [《从零开始设计智能体》第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)，配套实现参考[上游旅行助手](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/travel_assistant)。三幅图均引用上游提交 `2e7ad3f` 的原图。原项目采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。

@@ -14,6 +14,8 @@
 
 ## 来源与版本
 
+两章导读参考了 Datawhale《从零开始设计智能体》的对应章节，插图沿用下列版本的原图。
+
 第一章代码参考原项目提交 [`5ecd5d5`](https://github.com/datawhalechina/how-agentic/tree/5ecd5d554b347f343a343622dc8763c0e5e8854e/code/chapter01)：`main.py` 从脚本所在目录读取配置，和上游相比有一处路径调整；资料来自上游。原项目 README 声明使用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 许可；引用或改编时保留出处和适用许可信息。
 
 第二章 2.1～2.2 节参考[上游代码 2e7ad3f](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/travel_assistant)，按教学顺序重建了仅接入读取和搜索工具的中间版本。2.3 节沿用同一上游版本的 `plan_tools.py`，在当前同步入口接入行程读写。演示使用对应阶段的源码快照和模拟轨迹。

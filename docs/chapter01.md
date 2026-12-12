@@ -203,6 +203,8 @@ model 和 tools 是 main 内的两个小函数，分别把调用转给 call_mode
 
 agent_loop 是反复推进的核心；外围的模型调用、工具执行和输入组织共同支撑它运行。原教程将这样的外围组织称为 **Harness**。本章实现的是一个入门案例，原教程 1.5 中提到的检索、记忆等是后续扩展方向，不作本章已实现的功能。
 
+**阅读主线：** TASK 和初始 messages → TOOLS 和 call_model → run_tool、read_document、search_web → agent_loop → main 中的结果保存。
+
 ## 回头检查一下
 
 不看代码，试着回答：
@@ -212,9 +214,3 @@ agent_loop 是反复推进的核心；外围的模型调用、工具执行和输
 3. 工具结果通过什么方式进入下一次模型调用？tool_call_id 起什么作用？
 4. agent_loop 什么时候返回？到达模型调用上限时发生什么？
 5. 程序提供工具并限制次数，和模型自行选择下一步，各体现在哪里？
-
-**阅读主线：** TASK 和初始 messages → TOOLS 和 call_model → run_tool、read_document、search_web → agent_loop → main 中的结果保存。
-
----
-
-来源：[How-Agentic 第 1 章正文](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/docs/zh/part01/chapter01.md)及其[旅行助手代码](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/code/chapter01/travel_assistant/main.py)，固定于上游提交 5ecd5d5；图 1-1、图 1-3 引用同版本原图。原项目声明采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。本仓库代码为适配目录调整过一处配置文件位置，详见仓库 README。

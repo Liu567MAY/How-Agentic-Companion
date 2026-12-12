@@ -1,13 +1,13 @@
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#c7cfd8 transparent}
 :root{--border:#d0d7de;--dim:#59636e;--green:#1a7f37;--bg:#f6f8fa;--red:#cf222e;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;color:#1f2328}
 body{margin:0;display:flex;flex-direction:column;height:100dvh;min-height:690px}
-code,samp,pre,.caption{font:13px/1.65 Consolas,"Microsoft YaHei",monospace}
+code,samp,pre{font:13px/1.65 Consolas,"Microsoft YaHei",monospace}
 a{color:#0969da;text-decoration:none}a:hover{text-decoration:underline}
 header,h3,.controls,.tab,.scenarios{display:flex;align-items:center;gap:9px}
 header,h3,#trace{background:var(--bg);border-bottom:1px solid var(--border)}
 header{padding:0 20px;height:53px;flex:none}
 .logo{background:#1f2328;color:white;border-radius:50%;width:24px;text-align:center;line-height:24px}
-header span,.crumb,small,h3 span,#count,.caption,.future{color:var(--dim);font-weight:400}
+header span,.crumb,small,h3 span,#count,.future{color:var(--dim);font-weight:400}
 .crumb{margin-left:24px;font-size:13px}
 header small,#count,.tab code,h3 :last-child{margin-left:auto}
 header small{color:var(--green)}
@@ -79,7 +79,7 @@ pre.failed{background:#ffebe9;border-color:var(--red)}
 pre.old{background:#ffebe9}pre.new{background:#e6ffec}
 pre b{color:#cf222e;font-weight:400}pre u{color:#0a3069;text-decoration:none}pre s{color:#59636e;text-decoration:none}pre q{color:#6639ba;quotes:none}
 #code h4,#code p{margin:12px 16px;font-size:13px}
-.caption,#trace{border-top:1px solid var(--border);padding:8px 15px;font-size:12px}
+#trace{border-top:1px solid var(--border);padding:8px 15px;font-size:12px}
 #trace small{float:right;font-size:12px}
 #log{max-height:130px;overflow:auto;padding-top:7px}
 @media(max-height:820px){header{height:43px}article{padding:10px 16px}.meter{margin:9px 0}.scenarios{padding-top:9px}.canvas{min-height:240px}.watch{padding:6px 10px;margin:6px 0}h2{font-size:16px}}
