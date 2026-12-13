@@ -1,4 +1,4 @@
-import { createRuntime } from './runtime.js';
+'use strict';
 
 // 只追踪一次读取，消息内容按教学需要节选。
 const trace = [

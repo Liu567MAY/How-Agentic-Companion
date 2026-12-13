@@ -4,7 +4,7 @@
 
 先跟着第一章的老任务走一遍。模型想知道旅客每天愿意去几个地方，于是请求读取 [A.md](../travel_assistant/documents/A.md)。沿着这条请求，看看程序在哪里选中函数、检查参数，又怎样把旅行偏好送回模型。
 
-本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.6 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)、[2.4 MCP 接入](#mcp)、[2.5 Skill 加载与采用](#skill) 和 [2.6 工具选择与组合](#discovery)。
+本篇对应[原教程第 2 章](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/docs/zh/part01/chapter02.md)的 **2.1～2.7 节**。先读 [2.1～2.2 节源码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/728c536ac8fb5d34ea9cf3f970f013badca7d1e1/travel_assistant) 中的两个工具，再看 [2.3 保存与回读](#recovery)、[2.4 MCP 接入](#mcp)、[2.5 Skill 加载与采用](#skill)、[2.6 工具选择与组合](#discovery) 和 [2.7 完整执行流程](#overview)。
 
 ## 2.1.1　循环如何接上工具
 
@@ -518,3 +518,49 @@ result = handler(**arguments)
 | 首轮少给定义能否降低总用量？ | 对照 `usage.jsonl` 中各轮服务报告的用量。缺失时记为未知 |
 
 如果按需组首轮只给了一个定义，却在后面查了三次目录，还漏掉了回读工具，你会怎样评价这次工具选择？
+
+<a id="overview"></a>
+
+## 2.7 本章小结 · 完整执行流程
+
+> **旅行助手从查资料走到保存行程，第一章的循环改了多少？**
+
+打开[完整执行流程](../visualizations/chapter02/demo/index.html#overview)，在「第一章基础循环」和「第二章完整循环」之间切换。沿着左侧虚线回到 `messages`，看第二章多出的两个蓝色节点。模型调用前，Harness 把消息和可见工具定义组装到一起。模型提出请求后，登记表先检查可见性与参数，再把请求交给对应函数。顶部的连接和登记只在启动时组装一次。
+
+看第 2 轮加载工具后的变化。登记表里已经有 8 个可见工具，第 2 轮发送的仍然只有 1 个定义。到第 3 轮组装输入时，模型才收到这 8 个定义。
+
+两个视图各自记住当前步骤，点「对比循环」可以对照查看两份代码的执行顺序。
+
+[第一章的 agent_loop](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-01/travel_assistant/main.py#L156-L169) 到了第二章，仍然靠 [loop.py](../travel_assistant/loop.py#L5-L14) 中这段逻辑前进。
+
+```python
+reply = model(messages)
+messages.append(reply)
+calls = reply.get("tool_calls") or []
+if not calls:
+    return reply.get("content") or ""
+for call in calls:
+    result = run_tool(call)
+    messages.append({
+        "role": "tool", "tool_call_id": call["id"], "content": result,
+    })
+```
+
+变化藏在 `model` 和 `run_tool` 两个参数里。[Harness](../travel_assistant/harness.py#L56-L75) 每轮重新取得可见定义，把 `registry.execute` 交给循环。于是同一行 `run_tool(call)` 可以先查目录，下一轮再加载指南，之后还能请求独立进程读取资料。
+
+### 跟着一条反馈走完一圈
+
+这次模拟把前几节的能力组合到一个自定义任务里。旅客希望安排杭州两日游，首日从龙翔桥经断桥到平湖秋月，步行上限 3 公里，超限时可以去掉末站。地图距离为教学示例。
+
+| 模型轮次 | 观察哪个变化 | 对应小节 |
+| --- | --- | --- |
+| 1～2 | 查目录后仍只有 1 个完整定义，加载 7 个工具后变为 8 个 | 2.6 工具发现 |
+| 3～6 | 指南、A.md、B.md 和行程初始版本先后回填 | 2.5、2.4、2.3 |
+| 7～12 | 三个地点各查一次候选和详情，准备步行端点 | 2.4 地图服务 |
+| 13～15 | 两段共 3.3 公里，去掉末站后复查得到 1.9 公里 | 2.4、2.5 |
+| 16～17 | 带上读取的版本保存，再回读核对首日路线与次日返程 | 2.3 行程读写 |
+| 18 | 模型返回最终回答，没有新的工具请求 | 2.1 行动循环 |
+
+试着停在第 14 轮。第二段的 1,400 米已经由地图工具返回，模型在哪一步才能据此判断超限？再点「下一步」，看这条结果怎样带着 `call_14` 进入 `messages`。
+
+本例每轮只请求一个工具，最终有 2 条初始消息、18 条模型回复和 17 条工具反馈。如果模型在同一轮请求读取两份资料，哪些消息能合并到一条回复里，哪些反馈仍要分别保留？
