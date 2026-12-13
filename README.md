@@ -1,6 +1,6 @@
 # How-Agentic Companion
 
-《从零开始设计智能体》的代码辅助导读。当前代码对应第 2 章 2.6 节。使用 `git diff chapter-01 HEAD -- travel_assistant/` 查看从第一章到当前版本的变化。
+《从零开始设计智能体》的代码辅助导读。当前代码对应第 2 章 2.6 节，2.7 节回顾完整执行流程。使用 `git diff chapter-01 HEAD -- travel_assistant/` 查看从第一章到当前版本的变化。
 
 原项目：[datawhalechina/how-agentic](https://github.com/datawhalechina/how-agentic) · [需求讨论](https://github.com/datawhalechina/how-agentic/issues/8)
 
@@ -14,6 +14,7 @@
 | 第 2 章 · MCP 与能力接入（2.4） | [资料与地图服务](travel_assistant/plugins/) | [工具如何跨进程调用](docs/chapter02.md#mcp) | [本地与 MCP 对照](visualizations/chapter02/demo/index.html#mcp) |
 | 第 2 章 · Skill 加载与采用（2.5） | [旅行指南](travel_assistant/plugins/skills/travel-plan/SKILL.md) | [加载与采用](docs/chapter02.md#skill) | [对照步行行程](visualizations/chapter02/demo/index.html#skill) |
 | 第 2 章 · 工具选择与组合（2.6） | [工具发现](travel_assistant/plugins/discovery.py) | [工具可见范围](docs/chapter02.md#discovery) | [全量与按需对照](visualizations/chapter02/demo/index.html#discovery) |
+| 第 2 章 · 本章小结（2.7） | [行动循环](travel_assistant/loop.py) | [跟踪一条工具反馈](docs/chapter02.md#overview) | [两章完整循环对照](visualizations/chapter02/demo/index.html#overview) |
 
 ## 来源与版本
 
