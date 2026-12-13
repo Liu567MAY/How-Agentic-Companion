@@ -4,7 +4,7 @@
 
 一个旅行助手接到“安排杭州两日游”后，需要先知道旅客的偏好，再查找景点和交通信息，最后整理行程。模型能提出要做什么，但读取文件和搜索网页需要程序来执行。连接二者的，就是这一章的 **Agent Loop（智能体循环）**。
 
-这份导读对应原教程[第 1 章](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/docs/zh/part01/chapter01.md)，重点带读 [main.py](../travel_assistant/main.py) 中的旅行助手。读者无需运行代码，也可以沿着任务、工具和消息的流转理解整个过程。
+这份导读对应原教程[第 1 章](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/docs/zh/part01/chapter01.md)，重点带读 [main.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-01/travel_assistant/main.py) 中的旅行助手。读者无需运行代码，也可以沿着任务、工具和消息的流转理解整个过程。
 
 ## 先看全貌
 
@@ -203,6 +203,8 @@ model 和 tools 是 main 内的两个小函数，分别把调用转给 call_mode
 
 agent_loop 是反复推进的核心；外围的模型调用、工具执行和输入组织共同支撑它运行。原教程将这样的外围组织称为 **Harness**。本章实现的是一个入门案例，原教程 1.5 中提到的检索、记忆等是后续扩展方向，不作本章已实现的功能。
 
+**阅读主线：** TASK 和初始 messages → TOOLS 和 call_model → run_tool、read_document、search_web → agent_loop → main 中的结果保存。
+
 ## 回头检查一下
 
 不看代码，试着回答：
@@ -212,9 +214,3 @@ agent_loop 是反复推进的核心；外围的模型调用、工具执行和输
 3. 工具结果通过什么方式进入下一次模型调用？tool_call_id 起什么作用？
 4. agent_loop 什么时候返回？到达模型调用上限时发生什么？
 5. 程序提供工具并限制次数，和模型自行选择下一步，各体现在哪里？
-
-**阅读主线：** TASK 和初始 messages → TOOLS 和 call_model → run_tool、read_document、search_web → agent_loop → main 中的结果保存。
-
----
-
-来源：[How-Agentic 第 1 章正文](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/docs/zh/part01/chapter01.md)及其[旅行助手代码](https://github.com/datawhalechina/how-agentic/blob/5ecd5d554b347f343a343622dc8763c0e5e8854e/code/chapter01/travel_assistant/main.py)，固定于上游提交 5ecd5d5；图 1-1、图 1-3 引用同版本原图。原项目声明采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。本仓库代码为适配目录调整过一处配置文件位置，详见仓库 README。

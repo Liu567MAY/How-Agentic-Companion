@@ -1,24 +1,41 @@
 # How-Agentic Companion
 
-《从零开始设计智能体》的代码辅助导读。当前先整理第 1 章，后续随章节逐步补充代码、导读和可视化。
+跟着《从零开始设计智能体》里的旅行助手，看看一次工具调用怎样从模型请求变成执行结果，又怎样回到下一轮对话。
 
 原项目：[datawhalechina/how-agentic](https://github.com/datawhalechina/how-agentic) · [需求讨论](https://github.com/datawhalechina/how-agentic/issues/8)
 
-## 目录
+点击章标题查看章末版本，点击表格中的代码链接查看当时的源码。
 
-```text
-├── travel_assistant/
-│   ├── main.py                     # 第 1 章旅行助手代码
-│   └── documents/                  # 旅行偏好和行程约束
-├── docs/
-│   └── chapter01.md                # 第 1 章导读（初稿）
-└── visualizations/
-    └── chapter01/
-        └── demo/                   # 第一章交互演示
+## [第一章 · 认识智能体](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01)
+
+| 主题 | 代码 | 导读 | 交互演示 |
+| --- | --- | --- | --- |
+| 旅行助手的第一次工具调用 | [旅行助手入口](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-01/travel_assistant/main.py) | [智能体循环](docs/chapter01.md) | [跟踪一次旅行任务](visualizations/chapter01/demo/index.html) |
+
+## [第二章 · 工具与执行](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02)
+
+| 小节 | 代码 | 导读 | 交互演示 |
+| --- | --- | --- | --- |
+| 2.1～2.2 工具登记与统一执行 | [工具登记表与执行入口](https://github.com/Liu567MAY/How-Agentic-Companion/tree/df7365d65ca31d6798f3f3b5fefae1828f645a1f/travel_assistant) | [工具登记与统一执行](docs/chapter02.md) | [对照三种读取结果](visualizations/chapter02/demo/index.html#registry) |
+| 2.3 工具执行与恢复 | [行程工具](https://github.com/Liu567MAY/How-Agentic-Companion/blob/460aa33ab9d73df60f767accc18717d4f2136fe8/travel_assistant/plan_tools.py) | [保存与回读](docs/chapter02.md#recovery) | [版本冲突与反馈丢失](visualizations/chapter02/demo/index.html#recovery) |
+| 2.4 MCP 与能力接入 | [资料与地图服务](https://github.com/Liu567MAY/How-Agentic-Companion/tree/f4cda9ed2d40c55427c39f31342ff0225152c40b/travel_assistant/plugins) | [工具如何跨进程调用](docs/chapter02.md#mcp) | [本地与 MCP 对照](visualizations/chapter02/demo/index.html#mcp) |
+| 2.5 Agent Skills 与能力组织 | [旅行指南](https://github.com/Liu567MAY/How-Agentic-Companion/blob/c79358ebe517bdf3850b5cb814160384be63332a/travel_assistant/plugins/skills/travel-plan/SKILL.md) | [加载与采用](docs/chapter02.md#skill) | [对照步行行程](visualizations/chapter02/demo/index.html#skill) |
+| 2.6 工具选择与组合 | [工具发现](https://github.com/Liu567MAY/How-Agentic-Companion/blob/620147914478183d5fdcfa45c9c672562d46dae5/travel_assistant/plugins/discovery.py) | [工具可见范围](docs/chapter02.md#discovery) | [全量与按需对照](visualizations/chapter02/demo/index.html#discovery) |
+| 2.7 本章小结 · 完整执行流程 | [行动循环](https://github.com/Liu567MAY/How-Agentic-Companion/blob/22ad379482ca0b450671d953615ba240ebd707c2/travel_assistant/loop.py) | [跟踪一条工具反馈](docs/chapter02.md#overview) | [两章完整循环对照](visualizations/chapter02/demo/index.html#overview) |
+
+## 对比章节代码
+
+从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。用下面的命令可以只看旅行助手的代码变化。
+
+```bash
+git diff chapter-01 chapter-02 -- travel_assistant/
 ```
 
-## 来源与版本
+## 资料来源与改编说明
 
-第一章代码参考原项目提交 [`5ecd5d5`](https://github.com/datawhalechina/how-agentic/tree/5ecd5d554b347f343a343622dc8763c0e5e8854e/code/chapter01)：`main.py` 从脚本所在目录读取配置，和上游相比有一处路径调整；资料来自上游。原项目 README 声明使用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 许可；引用或改编时保留出处和适用许可信息。
+导读参考 Datawhale [《从零开始设计智能体》](https://github.com/datawhalechina/how-agentic)，插图沿用原图。原项目采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 许可。
 
-第一章材料：[源码导读](docs/chapter01.md) · [交互演示入口](visualizations/chapter01/demo/index.html)。章节标签将在验收后创建。
+- [第一章原始代码](https://github.com/datawhalechina/how-agentic/tree/5ecd5d554b347f343a343622dc8763c0e5e8854e/code/chapter01) · 保留原教程的旅行资料，调整了 `main.py` 的配置读取路径，使其从脚本所在目录读取配置。
+- [第二章原始代码](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/travel_assistant) · 本仓库按教学顺序重建了中间版本，从读取和搜索开始，逐步接入行程读写、MCP、Skill 和工具发现。
+
+交互演示展示各阶段的源码快照，消息和工具结果均为模拟数据。

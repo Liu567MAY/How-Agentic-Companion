@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工具与执行 · How-Agentic Companion</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><b class="logo">H</b><strong>How-Agentic</strong><span>/ Companion</span><span class="crumb">第二章　 /　 工具与执行</span><small>●　模拟演示</small></header>
+<main>
+<div class="split" id="split-left" role="separator" aria-orientation="vertical" aria-label="学习路线宽度" title="拖动调整学习路线宽度，双击恢复默认" tabindex="0"></div>
+<aside id="timeline">
+<h3>Timeline <span>学习路线</span><button class="fold" aria-controls="timeline" aria-expanded="true" title="收起学习路线" aria-label="收起学习路线">‹</button></h3>
+<nav>
+<a class="chapter" href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01" target="_blank" rel="noopener"><i>1</i>认识智能体 ↗<small>chapter-01</small></a>
+<details open class="chapter-group"><summary class="chapter current"><i>2</i>工具与执行<small>chapter-02</small></summary>
+<div class="stages">
+<a class="stage" href="#registry">2.1～2.2<strong>工具登记与统一执行</strong></a>
+<a class="stage" href="#recovery">2.3<strong>工具执行与恢复</strong></a>
+<a class="stage" href="#mcp">2.4<strong>MCP 与能力接入</strong></a>
+<a class="stage" href="#skill">2.5<strong>Agent Skills 与能力组织</strong></a>
+<a class="stage" href="#discovery">2.6<strong>工具选择与组合</strong></a>
+<a class="stage" href="#overview">2.7<strong>本章小结 · 完整执行流程</strong></a>
+</div>
+</details>
+</nav>
+<a class="guide" href="../../../docs/chapter02.md" target="_blank">阅读第二章导读 ↗</a>
+</aside>
+<section class="runtime">
+<h3>Visual runtime <span id="section"></span></h3>
+<div id="compact"><a href="#registry">2.1 – 2.2 工具登记</a><a href="#recovery">2.3 执行与恢复</a><a href="#mcp">2.4 MCP</a><a href="#skill">2.5 Skill</a><a href="#discovery">2.6 工具</a><a href="#overview">2.7 总览</a></div>
+<div class="scenarios" aria-label="模拟场景">
+<button aria-pressed="true">正常读取</button><button aria-pressed="false">参数错误</button><button aria-pressed="false">文件不存在</button>
+</div>
+<div class="stage-layout">
+<div class="canvas">
+<svg id="graph" role="img" aria-label="消息送入模型，模型请求执行工具，工具结果回到消息" viewBox="0 0 600 342"></svg>
+</div>
+<div class="split" id="split-info" role="separator" aria-orientation="horizontal" aria-label="步骤与消息高度" title="拖动调整步骤与消息高度，双击恢复默认" tabindex="0"></div>
+<article>
+<div id="choice" hidden><button id="retry">原样重试</button> <button id="read">先回读</button></div>
+<div class="controls"><button id="prev">← 上一步</button><button id="play">▶ 播放流程</button><button id="next">下一步 →</button><button id="reset">重新开始</button><code id="count"></code></div>
+<div class="meter"><div></div></div>
+<div class="step-info">
+<div aria-live="polite"><h2 id="title"></h2><div id="note"></div></div>
+<div class="watch"><code id="variable"></code><samp id="value"></samp></div>
+<details id="history"><summary>messages <b id="nmsg"></b>　 ·　events <b id="nevt"></b></summary><div id="records"></div></details>
+</div>
+</article>
+</div>
+</section>
+<div class="split" id="split-right" role="separator" aria-orientation="vertical" aria-label="源码宽度" title="拖动调整源码宽度，双击恢复默认" tabindex="0"></div>
+<section class="source" id="source">
+<h3>Source code <button id="compare" aria-pressed="false">对比第一章</button><button class="fold" aria-controls="source" aria-expanded="true" title="收起源码" aria-label="收起源码">›</button></h3>
+<div class="tab"><b>py</b><span id="file"></span><code id="line"></code></div>
+<div id="code" tabindex="0" aria-label="源码"></div>
+</section>
+</main>
+<div class="split" id="split-bottom" role="separator" aria-orientation="horizontal" aria-label="执行轨迹高度" title="拖动调整执行轨迹高度，双击恢复默认" tabindex="0"></div>
+<details id="trace"><summary>EXECUTION TRACE　<span id="total"></span><small>模拟轨迹 · 当前场景　<b class="trace-action"></b></small></summary><div id="log"></div></details>
+</body></html>

@@ -33,7 +33,7 @@ const eventPaths = {
   LLM_FINAL_RESPONSE:'decision_result',
 };
 
-export function createRuntime(container, onSelect) {
+function createRuntime(container, onSelect) {
   const svg = make('svg', { viewBox:'0 0 770 520', role:'group', 'aria-label':'Agent 循环：输入进入消息，模型判断是否调用工具；工具结果回写消息并重新请求模型，或返回最终回答。' });
   svg.classList.add('runtime-svg');
   const style = make('style');
