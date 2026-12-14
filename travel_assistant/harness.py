@@ -1,4 +1,4 @@
-"""第 2.6 节教学重建：在同一登记表上控制工具可见范围。"""
+"""第三章：在第二章的执行入口接入状态、预算与归档。"""
 import asyncio
 import json
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -53,18 +53,23 @@ async def assemble(search_client, output, *, mcp=False, maps=False, skill=False,
         yield registry, hint
 
 
-async def run_agent(messages, config, search_client, output, *, mcp=False, maps=False, skill=False, discovery=False):
+async def run_agent(messages, config, search_client, output, builder, *, mcp=False, maps=False, skill=False, discovery=False):
     async with assemble(
         search_client, output, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
     ) as (registry, hint):
-        if hint:
+        builder.archive.register(registry)
+        if hint and len(messages) == 2:
             messages[0]["content"] += "\n" + hint
 
         def model(current):
             tools = registry.definitions()
+            view, diagnostics = builder.build(current, tools)
+            request = {"messages": view, "tools": tools}
             with (output / "requests.jsonl").open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps({"messages": current, "tools": tools}, ensure_ascii=False) + "\n")
-            reply, usage = call_model(current, config, tools)
+                stream.write(json.dumps(request, ensure_ascii=False) + "\n")
+            with (output / "diagnostics.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(diagnostics, ensure_ascii=False) + "\n")
+            reply, usage = call_model(view, config, tools)
             with (output / "usage.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(usage, ensure_ascii=False) + "\n")
             return reply

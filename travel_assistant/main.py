@@ -2,11 +2,14 @@ import argparse
 import asyncio
 import json
 import os
+import math
+import re
 from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+from context import Archive, ContextBuilder, TaskState
 from harness import run_agent
 
 ROOT = Path(__file__).resolve().parent
@@ -41,6 +44,28 @@ SYSTEM = (
 )
 
 
+def user_update(text, state):
+    command, _, value = text.partition(" ")
+    fields = {"/walk": ("walk_km_per_day", "每日步行上限"),
+              "/budget": ("budget_yuan", "总预算"),
+              "/return": ("return_by", "第二天返回龙翔桥取行李的截止时间")}
+    if command not in fields:
+        if text.startswith("/"):
+            raise ValueError("可用命令：/walk 数值、/budget 数值、/return HH:MM、/quit")
+        return text
+    field, label = fields[command]
+    if command == "/return":
+        if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+            raise ValueError("时间请填写 HH:MM，例如 16:00")
+        confirmed = "第二天 " + value + " 前返回龙翔桥取行李"
+    else:
+        confirmed = float(value)
+        if not math.isfinite(confirmed) or confirmed <= 0:
+            raise ValueError("请填写大于 0 的数值")
+    state.confirm(field, confirmed, text)
+    return f"我确认将{label}改为 {value}，其余要求不变。请读取当前行程，修改后保存并回读。"
+
+
 def run_once(args, config, output, task, *, skill, discovery=False):
     search_client = None
     system = SYSTEM
@@ -55,12 +80,33 @@ def run_once(args, config, output, task, *, skill, discovery=False):
 
     output.mkdir(parents=True)
     print("本次输出目录：", output)
+    state = TaskState()
+    builder = ContextBuilder(state, Archive(output / "archive"),
+                             max_tokens=args.max_tokens, reserve_tokens=args.reserve)
     try:
-        answer = asyncio.run(run_agent(
-            messages, config, search_client, output, mcp=args.mcp, maps=args.maps, skill=skill, discovery=discovery,
-        ))
-        (output / "answer.md").write_text(answer, encoding="utf-8")
-        print(answer)
+        while True:
+            (output / "state.json").write_text(
+                json.dumps(state.values, ensure_ascii=False, indent=2), encoding="utf-8")
+            answer = asyncio.run(run_agent(
+                messages, config, search_client, output, builder, mcp=args.mcp,
+                maps=args.maps, skill=skill, discovery=discovery,
+            ))
+            (output / "answer.md").write_text(answer, encoding="utf-8")
+            print(answer)
+            if not args.chat:
+                return True
+            while True:
+                try:
+                    text = input("继续提问，或 /walk 3、/budget 1200、/return 16:00、/quit：").strip()
+                    if text == "/quit":
+                        return True
+                    if text:
+                        messages.append({"role": "user", "content": user_update(text, state)})
+                        break
+                except EOFError:
+                    return True
+                except ValueError as exc:
+                    print(exc)
     except Exception as exc:
         # 远程服务异常可能包含请求地址，避免直接输出。
         print(f"运行停止（{type(exc).__name__}）。请检查本次 messages.json。")
@@ -70,7 +116,6 @@ def run_once(args, config, output, task, *, skill, discovery=False):
         (output / "messages.json").write_text(
             json.dumps(messages, ensure_ascii=False, indent=2), encoding="utf-8",
         )
-    return True
 
 
 def main():
@@ -83,7 +128,14 @@ def main():
     parser.add_argument("--discovery", action="store_true", help="按需发现并加载工具定义")
     mode.add_argument("--compare-discovery", action="store_true", help="实验 2-5：对照全量提供与按需发现")
     parser.add_argument("--task", help="替换本次任务")
+    parser.add_argument("--chat", action="store_true", help="保留历史和已确认约束，继续修改同一份行程")
+    parser.add_argument("--max-tokens", type=int, default=12000)
+    parser.add_argument("--reserve", type=int, default=3000)
     args = parser.parse_args()
+    if not 0 <= args.reserve < args.max_tokens:
+        parser.error("预留量必须非负且小于总预算。")
+    if args.chat and (args.compare_skill or args.compare_discovery):
+        parser.error("多轮修改和两组对照请分开进行。")
     if args.discovery and (args.compare_skill or args.compare_discovery):
         parser.error("对照实验会固定两组的工具可见范围，请单独使用对照选项。")
     if args.compare_skill or args.compare_discovery:
