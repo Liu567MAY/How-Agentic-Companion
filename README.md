@@ -27,7 +27,8 @@
 
 | 小节 | 代码 | 导读 | 交互演示 |
 | --- | --- | --- | --- |
-| 3.1 上下文与系统状态 | [输入组装器](travel_assistant/context.py) | [消息与输入](docs/chapter03.md#context) | [工具结果何时可见](visualizations/chapter03/demo/index.html#context) |
+| 3.1 上下文与系统状态 | [输入组装器](https://github.com/Liu567MAY/How-Agentic-Companion/blob/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant/context.py) | [消息与输入](docs/chapter03.md#context) | [工具结果何时可见](visualizations/chapter03/demo/index.html#context) |
+| 3.2 上下文内容与任务状态 | [确认入口](travel_assistant/main.py) | [要求与证据](docs/chapter03.md#state) | [用户确认与工具返回](visualizations/chapter03/demo/index.html#state) |
 
 ## 对比章节代码
 

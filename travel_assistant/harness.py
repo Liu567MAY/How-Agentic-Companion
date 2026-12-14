@@ -1,9 +1,8 @@
-"""第 3.1 节教学重建：每次模型调用前，从完整历史组装本轮输入。"""
+"""第三章：将当前要求放在本轮任务之前。"""
 import asyncio
 import json
 from contextlib import AsyncExitStack, asynccontextmanager
 
-from context import ContextBuilder
 from loop import agent_loop
 from model_client import call_model
 from plan_tools import register_plan_tools
@@ -54,14 +53,12 @@ async def assemble(search_client, output, *, mcp=False, maps=False, skill=False,
         yield registry, hint
 
 
-async def run_agent(messages, config, search_client, output, *, mcp=False, maps=False, skill=False, discovery=False):
+async def run_agent(messages, config, search_client, output, builder, *, mcp=False, maps=False, skill=False, discovery=False):
     async with assemble(
         search_client, output, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
     ) as (registry, hint):
-        if hint:
+        if hint and len(messages) == 2:
             messages[0]["content"] += "\n" + hint
-
-        builder = ContextBuilder()
 
         def model(current):
             tools = registry.definitions()

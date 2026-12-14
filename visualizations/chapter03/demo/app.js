@@ -180,11 +180,12 @@ const missing=[
   ["build","collect","context",35,36,3,0,2,"组装被拦截","pending 里还留着 read-a。split_turns 抛出异常，没有生成新视图，也没有发出第二次请求。"]
 ];
 let steps,index=0,timer=null,comparing=false,broken=false;
-const buttons=document.querySelectorAll(".scenarios button");
+
 function source(step){
-  const [, ,file,from,to]=step;
+  const [file,from,to]=lesson?step:step.slice(2,5);
+  const lines=lesson?{[file]:lessons[lesson].chapterSource[file].map((t,i)=>[i+1,t])}:snapshot;
   const pane=$("#code");
-  $("#file").textContent=comparing?"harness.py · 第二章 → 第三章":file+".py";
+  $("#file").textContent=comparing?"harness.py · 第二章 → 第三章":file+".py"+(lesson?"":" · 3.1 快照");
   $("#line").textContent=comparing?"3.1":"L"+from+"–"+to;
   $("#compare").textContent=comparing?"跟随执行":"对比第二章";
   $("#compare").setAttribute("aria-pressed",comparing);
@@ -195,7 +196,7 @@ function source(step){
     pane.scrollTop=0;
     return;
   }
-  pane.innerHTML=snapshot[file].map(([n,t])=>line(n,t,n>=from&&n<=to?(broken && index>=6?"failed":"hit"):"")).join("");
+  pane.innerHTML=lines[file].map(([n,t])=>line(n,t,n>=from&&n<=to?(broken && index>=6?"failed":"hit"):"")).join("");
   const hit=pane.querySelector(".hit,.failed");
   pane.scrollTop+=hit.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientHeight*.32;
 }
@@ -205,6 +206,7 @@ function list(id,n){
     labels.slice(0,5).map((text,i)=>'<text x="20" y="'+(59+28*i)+'" class="entry '+(i>=n?"empty":i===3?"evidence":"")+'">'+(i<n?text:"·  ·  ·")+'</text>').join("");
 }
 function render(){
+  if(lesson)return renderLesson();
   const s=steps[index];
   const [node,path,,,,n,v,sent,title,note]=s;
   const failed=broken&&index===7;
@@ -262,12 +264,6 @@ $("#play").onclick=()=>{
 $("#compare").onclick=()=>{comparing=!comparing;move(index)};
 $("#inspect").onchange=render;
 $("#history").ontoggle=()=>{if($("#history").open)$("#records").scrollTop=$("#records").scrollHeight};
-buttons.forEach((b,i)=>b.onclick=()=>{
-  broken=i===1;comparing=false;
-  buttons.forEach(el=>el.setAttribute("aria-pressed",el===b));
-  steps=common.concat(broken?missing:normal);
-  move(0);
-});
 function splitter(id,getPanel){
   const bar=$("#split-"+id);
   const horizontal=bar.getAttribute("aria-orientation")==="horizontal";
@@ -326,4 +322,89 @@ for(const button of document.querySelectorAll(".fold")){
 $("#trace").ontoggle=()=>{
   if($("#trace").open) $("#log").scrollTop=$("#log").scrollHeight;
 };
-buttons[0].click();
+const lessons = {
+  state: stateLesson,
+};
+const sections = {
+ state:["3.2","上下文内容与任务状态",["用户确认","资料中的建议"]],
+};
+let lesson="",variant=0,limit=900;
+const graph=$("#graph"), initialGraph=graph.innerHTML;
+const tone={ink:"#1f2328",muted:"#59636e",blue:"#0969da",green:"#1a7f37",red:"#cf222e"};
+const colors={plain:["#fff","#b6c5d4"],blue:["#eff6ff","#80b4ee"],green:["#dafbe1","#2da44e"],red:["#ffebe9","#e57370"]};
+function rect(x,y,w,h,c="plain",r=10){
+ const [fill,stroke]=colors[c];
+ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
+}
+function label(x,y,t,color="ink",size=18,anchor="middle"){
+ return `<text x="${x}" y="${y}" style="text-anchor:${anchor};font-size:${size}px;fill:${tone[color]};font-weight:${color==="muted"?400:600}">${t}</text>`;
+}
+function box(x,y,w,title,detail,c="plain"){
+ return rect(x,y,w,82,c)+label(x+w/2,y+33,title,c==="plain"?"ink":c,20)+label(x+w/2,y+62,detail,"muted",16);
+}
+function arrow(d,active=false){
+ return `<path d="${d}" class="edge${active?" used live":""}"/>`;
+}
+function renderLesson(){
+ const [file,from,to,title,note,key,value]=steps[index];
+ const data=lessons[lesson].renderScene();
+ $("#title").textContent=title;
+ $("#note").textContent=note;
+ $("#variable").textContent=key;
+ $("#value").textContent=Array.isArray(value)?value.join(" / "):String(value);
+ $("#records").textContent=JSON.stringify(data,null,2);
+ $("#records").scrollTop=0;
+ $("#count").textContent=(index+1)+" / "+steps.length;
+ $(".meter div").style.width=(index+1)/steps.length*100+"%";
+ $("#prev").disabled=!index;
+ $("#next").disabled=index===steps.length-1;
+ $("#play").textContent=timer?"Ⅱ 暂停播放":$("#next").disabled?"▶ 再播放":"▶ 播放流程";
+ $("#total").textContent=(index+1)+" STEPS";
+ $("#log").textContent=steps.slice(0,index+1).map(([f,a,b,t],j)=>(j+1)+"  "+f+".py:"+a+"   "+t).join("\n");
+ $("#log").scrollTop=$("#log").scrollHeight;
+ source(steps[index]);
+}
+function selectSection(){
+ const id=location.hash.slice(1);
+ $(".runtime").scrollTop=0;
+ lesson=Object.hasOwn(sections,id)?id:"";
+ const section=sections[lesson]||["3.1","上下文与系统状态",["正常回填","漏掉回填"]];
+ document.querySelectorAll(".stage,#compact a").forEach(a=>a.toggleAttribute("aria-current",a.hash==="#"+(lesson||"context")));
+ $(".guide").href="../../../docs/chapter03.md#"+(lesson||"context");
+ $("#section").textContent=section[0]+" · "+section[1];
+ $("#compare").hidden=!!lesson;
+ $("#inspect").hidden=!!lesson;
+ $("#history summary span").textContent=lesson?"JSON · 当前数据":"JSON · 模拟节选";
+ $("#history").open=true;
+ if(!lesson){
+  graph.innerHTML=initialGraph;
+  graph.setAttribute("aria-label","历史经过组装生成请求，工具结果回填后重新组装");
+  $("#inspect").value="messages";
+ }
+ const group=$(".scenarios");
+ group.replaceChildren();
+ section[2].forEach((name,j)=>{
+  const button=document.createElement("button");
+  button.textContent=name;
+  group.append(button);
+  button.onclick=()=>{
+   variant=j;
+   broken=!lesson&&j===1;
+   comparing=false;
+   for(const b of group.children)b.setAttribute("aria-pressed",b===button);
+   $("#budget-panel").hidden=lesson!=="budget"||j!==0;
+   steps=lesson?lessons[lesson].lessonSteps():common.concat(broken?missing:normal);
+   move(0);
+  };
+ });
+ group.firstElementChild.click();
+}
+$("#limit").oninput=e=>{
+ if(lesson!=="budget")return;
+ limit=Number(e.target.value);
+ $("#limit-value").textContent=limit;
+ steps=lessons[lesson].lessonSteps();
+ move(steps.length-1);
+};
+window.addEventListener("hashchange",selectSection);
+selectSection();

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>理解上下文 · How-Agentic Companion</title>
 <link rel="stylesheet" href="../../chapter02/demo/style.css">
+<script defer src="state.js"></script>
 <script defer src="app.js"></script>
 <style>
 #graph .entry{font:16px Consolas,"Microsoft YaHei",monospace;text-anchor:start;white-space:pre}
@@ -21,6 +22,27 @@
 .canvas:has(#graph){display:block;min-height:305px;overflow:auto}
 #graph{min-width:520px}
 }
+#budget-panel:not([hidden]){display:flex;gap:12px;align-items:center;padding:9px 22px;border-bottom:1px solid var(--border);font-size:13px;color:#424a53}
+#limit{flex:1;min-width:60px;accent-color:var(--green)}
+#limit-value{font:600 14px Consolas;color:#0969da}
+#graph .edge{stroke-width:2}
+#graph .live{stroke-width:3}
+#section{white-space:nowrap}
+@container (max-width:765px){.runtime:has(.overview-loop) h3{font-size:0}.runtime:has(.overview-loop) #section{font-size:11px}.runtime:has(.overview-loop) .scenarios{left:9px;transform:none}}
+@media(max-width:1110px){#compact{margin:5px auto;gap:5px}}
+@media(max-width:600px){.canvas:has(#graph){min-height:230px;height:auto}#graph{min-width:0;min-height:225px}.runtime .scenarios button{padding-inline:9px}#section{font-size:10px}}
+#compare[hidden]+.fold{margin-left:auto}
+@media(min-width:1111px){
+  main:has(.overview-loop){--left:var(--timeline-size,clamp(226px,16vw,284px))}
+  main:has(> aside.folded){--left:36px}
+  #timeline nav{margin:20px 0 12px 22px;padding:0 11px 0 18px}
+  #timeline i{left:-31px}
+  #timeline .chapter{margin-bottom:14px}
+  #timeline .stage{padding:6px 8px;margin-bottom:3px}
+  #timeline .stage strong{margin-top:1px;font-size:13px}
+}
+@media(max-width:1110px){#compact{flex:none}}
+@media(max-width:550px){.runtime:has(.overview-loop) .scenarios button{padding-inline:7px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -33,16 +55,24 @@
 <a class="chapter" href="../../chapter01/demo/index.html"><i>1</i>认识智能体<small>chapter-01</small></a>
 <a class="chapter" href="../../chapter02/demo/index.html#overview"><i>2</i>工具与执行<small>chapter-02</small></a>
 <details open class="chapter-group"><summary class="chapter current"><i>3</i>理解上下文</summary>
-<a class="stage" href="#context" aria-current="page">3.1<strong>上下文与系统状态</strong></a>
+<a class="stage" href="#context">3.1<strong>上下文与系统状态</strong></a>
+<a class="stage" href="#state">3.2<strong>上下文内容与任务状态</strong></a>
+
+
+
+
+
 </details>
 </nav>
 <a class="guide" href="../../../docs/chapter03.md" target="_blank">阅读第三章导读 ↗</a>
 </aside>
 <section class="runtime">
 <h3>Visual runtime <span id="section">3.1 · 上下文与系统状态</span></h3>
+<div id="compact"><a href="#context" title="上下文与系统状态">3.1</a><a href="#state" title="上下文内容与任务状态">3.2</a></div>
 <div class="scenarios" aria-label="模拟场景">
 <button aria-pressed="true">正常回填</button><button aria-pressed="false">漏掉回填</button>
 </div>
+<label id="budget-panel" hidden>输入额度 <input type="range" min="100" max="4500" step="1" id="limit" value="900"><output id="limit-value" for="limit">900</output> token</label>
 <div class="stage-layout">
 <div class="canvas">
 <svg id="graph" class="overview-loop" viewBox="0 0 920 530" role="img" aria-label="历史经过组装生成请求，工具结果回填后重新组装">
@@ -93,7 +123,7 @@
 <div aria-live="polite"><h2 id="title"></h2><div id="note"></div></div>
 <div class="watch"><code id="variable"></code><samp id="value"></samp></div>
 <details id="history" open>
-<summary><select id="inspect" title="request 中的工具定义仅显示名称" aria-label="查看模拟数据"><option>messages</option><option>view</option><option>request</option></select>JSON · 模拟节选</summary>
+<summary><select id="inspect" title="request 中的工具定义仅显示名称" aria-label="查看模拟数据"><option>messages</option><option>view</option><option>request</option></select><span>JSON · 模拟节选</span></summary>
 <div id="records" tabindex="0"></div></details>
 </div>
 </article>

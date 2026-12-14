@@ -1,5 +1,21 @@
-"""第 3.1 节教学重建：沿用上游的分轮检查，暂时保留所有轮次。"""
+"""从完整历史生成一次输入；保留当前轮、有效约束和完整工具交互。"""
 import copy
+import json
+
+
+class TaskState:
+    def __init__(self):
+        self.values = {}
+
+    def confirm(self, field, value, source):
+        # 只由用户确认入口调用；工具正文不经过这里。
+        self.values[field] = {"value": value, "source": source}
+
+    def message(self):
+        return {"role": "user", "content": (
+            "以下是用户已明确确认的当前约束，同一字段以此替代较早要求；"
+            "未列出的要求仍按原任务。\n" + json.dumps(self.values, ensure_ascii=False)
+        )}
 
 
 def split_turns(messages):
@@ -38,15 +54,16 @@ def split_turns(messages):
 
 
 class ContextBuilder:
+    def __init__(self, state):
+        self.state = state
+
     def build(self, messages, tools):
         system, turns = split_turns(messages)
         if not turns:
             raise ValueError("缺少当前用户任务")
-
-        # 只给模型一份独立的输入视图，循环继续向原始历史追加消息。
-        view = copy.deepcopy(system + [message for turn in turns for message in turn])
-        return view, {
-            "history_messages": len(messages),
-            "input_messages": len(view),
-            "tool_definitions": len(tools),
-        }
+        state = [self.state.message()] if self.state.values else []
+        current = state + turns[-1]
+        previous = [m for turn in turns[:-1] for m in turn]
+        view = copy.deepcopy(system + previous + current)
+        return view, {"history_messages": len(messages), "input_messages": len(view),
+                      "tool_definitions": len(tools)}

@@ -1,11 +1,11 @@
 # 第 3 章 · 理解上下文
 
-[3.1](#context)
+[3.1](#context) · [3.2](#state)
 
 <a id="context"></a>
 ## 3.1 上下文与系统状态
 
-[打开本节演示](../visualizations/chapter03/demo/index.html#context) · [查看本节代码](../travel_assistant/)
+[打开本节演示](../visualizations/chapter03/demo/index.html#context) · [查看本节代码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant)
 
 > 旅行助手读完了 A.md。此时，模型已经知道旅客每天最多愿意走 8 公里了吗？
 
@@ -13,7 +13,7 @@
 
 ### 3.1.1 一次调用的输入
 
-第二章的 [Harness](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-02/travel_assistant/harness.py#L64-L68) 直接调用 `call_model(current, config, tools)`。第三章在同一位置插入了一个组装步骤。下面摘自 [harness.py](../travel_assistant/harness.py#L66-L74)，略去写入记录的几行。
+第二章的 [Harness](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-02/travel_assistant/harness.py#L64-L68) 直接调用 `call_model(current, config, tools)`。第三章在同一位置插入了一个组装步骤。下面摘自 [harness.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant/harness.py#L66-L74)，略去写入记录的几行。
 
 ```python
 def model(current):
@@ -24,7 +24,7 @@ def model(current):
     reply, usage = call_model(view, config, tools)
 ```
 
-这里的 `current` 就是循环传进来的 `messages`。3.1 演示的第一次请求只带着系统要求、用户任务和可用工具的定义。模型看得见 `read_document` 的参数说明，可以请求读取文件。每天的步行上限写在 [A.md](../travel_assistant/documents/A.md) 里，工具定义没有这条信息。
+这里的 `current` 就是循环传进来的 `messages`。3.1 演示的第一次请求只带着系统要求、用户任务和可用工具的定义。模型看得见 `read_document` 的参数说明，可以请求读取文件。每天的步行上限写在 [A.md](https://github.com/Liu567MAY/How-Agentic-Companion/blob/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant/documents/A.md) 里，工具定义没有这条信息。
 
 ![图 3-1 消息和工具定义如何组成一次请求](assets/chapter03/03-01.svg)
 
@@ -32,7 +32,7 @@ def model(current):
 
 ### 3.1.2 从系统状态到当前输入
 
-在 [loop.py](../travel_assistant/loop.py#L10-L14) 里，先执行工具，再把结果和调用编号一起追加到历史。
+在 [loop.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant/loop.py#L10-L14) 里，先执行工具，再把结果和调用编号一起追加到历史。
 
 ```python
 for call in calls:
@@ -55,7 +55,7 @@ for call in calls:
 
 ### 3.1.3 从消息列表到输入组装
 
-打开 [ContextBuilder.build](../travel_assistant/context.py#L40-L52)，先看分轮，再看复制。下面是 3.1 的中间版本，后面的 3.3 会把最后一行改为按预算选择。
+打开 [ContextBuilder.build](https://github.com/Liu567MAY/How-Agentic-Companion/blob/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant/context.py#L40-L52)，先看分轮，再看复制。下面是 3.1 的中间版本，后面的 3.3 会把最后一行改为按预算选择。
 
 ```python
 system, turns = split_turns(messages)
@@ -65,8 +65,57 @@ if not turns:
 view = copy.deepcopy(system + [message for turn in turns for message in turn])
 ```
 
-一次用户提问可以触发多次模型调用。上面的两次调用仍属于同一轮用户任务。[`split_turns`](../travel_assistant/context.py#L5-L37) 遇到工具请求就登记调用编号，遇到工具结果就用 `tool_call_id` 销掉对应编号。组装结束时若还有编号挂起，程序会在发送前报错。
+一次用户提问可以触发多次模型调用。上面的两次调用仍属于同一轮用户任务。[`split_turns`](https://github.com/Liu567MAY/How-Agentic-Companion/blob/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant/context.py#L5-L37) 遇到工具请求就登记调用编号，遇到工具结果就用 `tool_call_id` 销掉对应编号。组装结束时若还有编号挂起，程序会在发送前报错。
 
 切到演示里的「漏掉回填」。程序仍然读到了 A.md，但这次历史只有 3 条。检查 `pending`，能看到缺少结果的 `read-a`。这个分支模拟漏写一条消息，正常循环会执行上面的 `append`。
 
 **为什么历史和视图的条数相等，还要复制？** 3.1 的教学版本先保留所有轮次。深拷贝让本次输入与后续历史独立，下一次追加工具结果时，先前的视图保持原样。可以并排核对 `messages.json` 中的最终历史、`requests.jsonl` 中每次请求的消息与工具，以及 `diagnostics.jsonl` 中组装时的条数。诊断数据留在程序里，不发送给模型。
+
+<a id="state"></a>
+## 3.2 上下文内容与任务状态
+
+[打开本节演示](../visualizations/chapter03/demo/index.html#state) · [查看本节代码](../travel_assistant/)
+
+> 同一行 `/walk 3`，旅客发来一次，景点公告里又出现一次。哪一次能修改行程？
+
+[切换两种来源](../visualizations/chapter03/demo/index.html#state)。先让用户确认每天最多走 8 公里。接下来只改动一件事，让这行文字分别从用户入口和文件读取工具进入程序。
+
+### 3.2.1 谁说的，管到哪里
+
+沿着 [main.py 的 user_update](../travel_assistant/main.py#L47-L66) 往下读。这里专门处理继续对话时的用户输入。普通提问直接返回，确认命令先解析字段、核对数值或时间，最后才调用下面这行。
+
+```python
+state.confirm(field, confirmed, text)
+```
+
+而工具走的是 [loop.py](../travel_assistant/loop.py#L10-L14) 里的 `run_tool → messages.append`。同样的文字出现在工具正文里，程序只保存这条观察。它没有经过确认入口。
+
+### 3.2.2 怎样保留最新要求
+
+[TaskState](../travel_assistant/context.py#L6-L18) 用字段名区分「覆盖」与「追加」。试着推演三条命令。
+
+```python
+state.confirm("walk_km_per_day", 8, "/walk 8")
+state.confirm("walk_km_per_day", 3, "/walk 3")
+state.confirm("return_by", "第二天 16:00 前返回龙翔桥取行李", "/return 16:00")
+```
+
+第二次写入覆盖了同一个字段。第三次写的是另一个字段，步行上限依然有效。对话历史保留修改过程，当前状态只保留两条有效要求及来源。
+
+```python
+state = [self.state.message()] if self.state.values else []
+current = state + turns[-1]
+```
+
+这两行发生在[每次组装之前](../travel_assistant/context.py#L64-L67)。此时旧消息仍在，当前要求另外放在本轮任务前。这里的确认命令是明确入口，普通自然语言消息不会自动被提取到状态表里。
+
+### 3.2.3～3.2.4 哪些证据需要重读
+
+| 要判断的事 | 应该核对什么 |
+| --- | --- |
+| 现在每天最多走多远 | `TaskState.values` 中的值与确认来源 |
+| 是否已经保存行程 | `save_plan` 的返回结果和版本 |
+| 文件里实际写了什么 | 用 `read_plan` 读回的正文和版本 |
+| 旅行指南中的某条核验要求 | 若原文已离开视图，重新加载指南 |
+
+工具定义只能说明能做什么。计划中的「准备保存」也不能证明文件已写入。遇到前后矛盾，先核对证据取得的时间和适用范围，再决定是否需要重新读取。
