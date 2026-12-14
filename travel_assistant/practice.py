@@ -16,6 +16,12 @@ def main():
     state.confirm("walk_km_per_day", 3, "/walk 3")
     print(state.message()["content"])
 
+    from knowledge import search, read_source
+    hits = search(GUIDES, "火车东站站")
+    hit = hits[0]
+    excerpt = read_source(GUIDES, hit["name"], hit["version"], hit["start"], hit["end"])
+    print(hit["start"], hit["end"], excerpt["text"])
+
 
 if __name__ == "__main__":
     main()

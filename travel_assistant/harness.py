@@ -1,4 +1,4 @@
-"""第三章：在第二章的执行入口接入状态、预算与归档。"""
+"""第四章：沿用行动循环，在工具登记和输入组装处接入新来源。"""
 import asyncio
 import json
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -30,12 +30,17 @@ def create_registry(search_client, output, *, maps=False):
 
 
 @asynccontextmanager
-async def assemble(search_client, output, *, mcp=False, maps=False, skill=False, discovery=False):
+async def assemble(search_client, output, *, config=None, mcp=False, maps=False, skill=False, discovery=False):
     registry = create_registry(search_client, output, maps=maps)
+    config = config or {}
     hint = ""
     if skill:
         from plugins.skill import register_skill
         hint = register_skill(registry)
+    if "knowledge_dir" in config:
+        from knowledge import register_knowledge
+        register_knowledge(registry, config["knowledge_dir"])
+        hint += "\n先用 search_knowledge 定位，再用 read_source 核对条件。引用文件名、版本和字符区间。只根据实际回读内容回答，不能把指南快照当作实时信息。"
 
     async with AsyncExitStack() as stack:
         if mcp:
@@ -55,7 +60,7 @@ async def assemble(search_client, output, *, mcp=False, maps=False, skill=False,
 
 async def run_agent(messages, config, search_client, output, builder, *, mcp=False, maps=False, skill=False, discovery=False):
     async with assemble(
-        search_client, output, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
+        search_client, output, config=config, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
     ) as (registry, hint):
         builder.archive.register(registry)
         if hint and len(messages) == 2:

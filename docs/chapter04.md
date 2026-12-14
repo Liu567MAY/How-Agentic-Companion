@@ -1,11 +1,11 @@
 # 第 4 章 · 知识与记忆
 
-[4.1](#sources)
+[4.1](#sources) · [4.2](#lexical)
 
 <a id="sources"></a>
 ## 4.1 外部知识与交互记忆
 
-[交互演示](../visualizations/chapter04/demo/index.html#sources) · [分节练习](../travel_assistant/practice.py)
+[交互演示](../visualizations/chapter04/demo/index.html#sources) · [分节练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/17abf10699732f72fa358b03ad67584cac2206f4/travel_assistant/practice.py)
 
 **“龙井村有茶树”和“我每天最多走 3 公里”，能放在同一本指南里吗？**
 
@@ -15,9 +15,9 @@
 
 ### 4.1.1　用什么证明这句话
 
-打开[杭州指南](../travel_assistant/cases/long_guide/knowledge/hangzhou.md)，搜索“十八棵御茶树”。你能指出原文，却没法从这句话推出用户愿意走多远。
+打开[杭州指南](https://github.com/Liu567MAY/How-Agentic-Companion/blob/17abf10699732f72fa358b03ad67584cac2206f4/travel_assistant/cases/long_guide/knowledge/hangzhou.md)，搜索“十八棵御茶树”。你能指出原文，却没法从这句话推出用户愿意走多远。
 
-[knowledge.py · L9–15](../travel_assistant/knowledge.py#L9-L15)
+[knowledge.py · L9–15](https://github.com/Liu567MAY/How-Agentic-Companion/blob/17abf10699732f72fa358b03ad67584cac2206f4/travel_assistant/knowledge.py#L9-L15)
 
 ```python
 for path in sorted(root.glob("*.md")):
@@ -33,7 +33,7 @@ return result
 
 ### 4.1.2　换一个问题，看哪一侧要变
 
-[practice.py · L12–17](../travel_assistant/practice.py#L12-L17)
+[practice.py · L12–17](https://github.com/Liu567MAY/How-Agentic-Companion/blob/17abf10699732f72fa358b03ad67584cac2206f4/travel_assistant/practice.py#L12-L17)
 
 ```python
 guides = documents(GUIDES)
@@ -55,3 +55,72 @@ print(state.message()["content"])
 **试一试**　切换“换个会话”。能继续确认龙井村有茶树吗？还能默认每天 3 公里吗？前者查原文，后者还缺一次可靠的读取。
 
 代码定位见 [上游 knowledge.py · L22–31](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/knowledge.py#L22-L31)。本节抽出读取函数，配合第三章的 TaskState 对照展示，尚未把整份指南送进模型。
+
+<a id="lexical"></a>
+## 4.2 资料组织与基础检索
+
+[交互演示](../visualizations/chapter04/demo/index.html#lexical) · [分节练习](../travel_assistant/practice.py)
+
+**搜索“杭州东站地铁”时，第一名一定写全了四条线路吗？**
+
+在这份快照里，第一名从字符 1280 开始，到 1700 就结束了。两座地铁站的说明却在 2044 附近。只读第一段，很容易把同一座火车站当成同一个地铁站。
+
+### 4.2.1～4.2.2　给每个片段留一条回去的路
+
+[knowledge.py · L36–43](../travel_assistant/knowledge.py#L36-L43)
+
+```python
+for doc in docs.values():
+    for start in range(0, len(doc["text"]), size - overlap):
+        end = min(start + size, len(doc["text"]))
+        result.append({"name": doc["name"], "version": doc["version"],
+                       "start": start, "end": end, "text": doc["text"][start:end]})
+        if end == len(doc["text"]):
+            break
+return result
+```
+
+窗口长 420，重叠 100，所以下一个起点增加 320。区间左闭右开，`text[1920:2340]` 有 420 个字符。文件名、版本和起止位置一起保留下来，才能从一段候选找到它在原文里的位置。
+
+![命中片段与附近原文的对照](assets/chapter04/02_切分回读-5d8a422f.png)
+
+### 4.2.3　同一个站，为什么换个问法会变
+
+[knowledge.py · L48–57](../travel_assistant/knowledge.py#L48-L57)
+
+```python
+corpus = [terms(item["text"]) for item in candidates]
+query_terms = set(terms(query))
+if not query_terms or not any(corpus):
+    return []
+scores = BM25Okapi(corpus).get_scores(list(query_terms))
+## 无共同词项的片段不进入词项候选；分数本身不是相关概率。
+scored = [{**item, "score": float(score)}
+          for item, words, score in zip(candidates, corpus, scores)
+          if query_terms.intersection(words)]
+return sorted(scored, key=lambda item: -item["score"])
+```
+
+中文按相邻双字切分。查询“火车东站站”会得到“火车、车东、东站、站站”。BM25 对这些词项评分，最后还会排除完全没有交集的片段。分数只用于排序。
+
+| 查询 | 首条区间 | 能看到什么 |
+| --- | --- | --- |
+| 杭州东站地铁 | [1280, 1700) | 车站介绍，站名对照还在后面 |
+| 火车东站站 | [1920, 2340) | 1、4 号线对应火车东站站，6、19 号线对应火车东站（东广场）站 |
+
+[knowledge.py · L69–74](../travel_assistant/knowledge.py#L69-L74)
+
+```python
+def read_source(directory, name, version, start=0, end=None):
+    doc = documents(directory).get(name)
+    if doc is None:
+        return {"ok": False, "error": "source_not_found"}
+    if doc["version"] != version:
+        return {"ok": False, "error": "source_changed", "hint": "资料已更新，请重新检索。"}
+```
+
+回读前重新检查版本。即使文件名没变，旧位置也可能指向另一段话。遇到 `source_changed` 就重新定位；遇到 `partial` 为真，只说明当前读到的是节选。
+
+**试一试**　切到“资料改版”，看旧坐标在哪一行被拒绝。再回到“精确站名”，在 [杭州原文](../travel_assistant/cases/long_guide/knowledge/hangzhou.md) 中核对线路。这里引用的是指南快照。
+
+对应 [上游 knowledge.py · L34–85](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/knowledge.py#L34-L85)。本节把检索和回读登记到 [已有工具表](../travel_assistant/harness.py#L40-L43)，复用上一章的执行循环。
