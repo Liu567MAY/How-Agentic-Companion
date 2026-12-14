@@ -1,6 +1,6 @@
 # 第 4 章 · 知识与记忆
 
-[4.1](#sources) · [4.2](#lexical)
+[4.1](#sources) · [4.2](#lexical) · [4.3](#ranking)
 
 <a id="sources"></a>
 ## 4.1 外部知识与交互记忆
@@ -59,7 +59,7 @@ print(state.message()["content"])
 <a id="lexical"></a>
 ## 4.2 资料组织与基础检索
 
-[交互演示](../visualizations/chapter04/demo/index.html#lexical) · [分节练习](../travel_assistant/practice.py)
+[交互演示](../visualizations/chapter04/demo/index.html#lexical) · [分节练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/practice.py)
 
 **搜索“杭州东站地铁”时，第一名一定写全了四条线路吗？**
 
@@ -67,7 +67,7 @@ print(state.message()["content"])
 
 ### 4.2.1～4.2.2　给每个片段留一条回去的路
 
-[knowledge.py · L36–43](../travel_assistant/knowledge.py#L36-L43)
+[knowledge.py · L36–43](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/knowledge.py#L36-L43)
 
 ```python
 for doc in docs.values():
@@ -86,7 +86,7 @@ return result
 
 ### 4.2.3　同一个站，为什么换个问法会变
 
-[knowledge.py · L48–57](../travel_assistant/knowledge.py#L48-L57)
+[knowledge.py · L48–57](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/knowledge.py#L48-L57)
 
 ```python
 corpus = [terms(item["text"]) for item in candidates]
@@ -108,7 +108,7 @@ return sorted(scored, key=lambda item: -item["score"])
 | 杭州东站地铁 | [1280, 1700) | 车站介绍，站名对照还在后面 |
 | 火车东站站 | [1920, 2340) | 1、4 号线对应火车东站站，6、19 号线对应火车东站（东广场）站 |
 
-[knowledge.py · L69–74](../travel_assistant/knowledge.py#L69-L74)
+[knowledge.py · L69–74](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/knowledge.py#L69-L74)
 
 ```python
 def read_source(directory, name, version, start=0, end=None):
@@ -121,6 +121,75 @@ def read_source(directory, name, version, start=0, end=None):
 
 回读前重新检查版本。即使文件名没变，旧位置也可能指向另一段话。遇到 `source_changed` 就重新定位；遇到 `partial` 为真，只说明当前读到的是节选。
 
-**试一试**　切到“资料改版”，看旧坐标在哪一行被拒绝。再回到“精确站名”，在 [杭州原文](../travel_assistant/cases/long_guide/knowledge/hangzhou.md) 中核对线路。这里引用的是指南快照。
+**试一试**　切到“资料改版”，看旧坐标在哪一行被拒绝。再回到“精确站名”，在 [杭州原文](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/cases/long_guide/knowledge/hangzhou.md) 中核对线路。这里引用的是指南快照。
 
-对应 [上游 knowledge.py · L34–85](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/knowledge.py#L34-L85)。本节把检索和回读登记到 [已有工具表](../travel_assistant/harness.py#L40-L43)，复用上一章的执行循环。
+对应 [上游 knowledge.py · L34–85](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/knowledge.py#L34-L85)。本节把检索和回读登记到 [已有工具表](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/harness.py#L40-L43)，复用上一章的执行循环。
+
+<a id="ranking"></a>
+## 4.3 语义检索与有据回答
+
+[交互演示](../visualizations/chapter04/demo/index.html#ranking) · [分节练习](../travel_assistant/practice.py)
+
+**如果两路检索都认为一段话相关，能直接照着它回答吗？**
+
+先拿上一节的三个杭州片段做实验。A 从 1920 开始，B 从 1280 开始，C 从 9600 开始。词项排序是 A、B、C。假设语义排序是 B、C、A，谁会排到最前面？
+
+### 4.3.1　两路结果先对齐到同一份原文
+
+[retrieval.py · L51–57](../travel_assistant/retrieval.py#L51-L57)
+
+```python
+texts = tuple(item["text"] for item in candidates)
+question = QUERY_PREFIX + query
+check_length(encoder.tokenizer, [question], encoder.max_seq_length)
+vector = encoder.encode([question], normalize_embeddings=True, convert_to_tensor=True,
+                        show_progress_bar=False)
+hits = util.semantic_search(vector, embeddings(texts), top_k=len(candidates))[0]
+dense = [{**candidates[hit["corpus_id"]], "dense_score": float(hit["score"])} for hit in hits]
+```
+
+问题加上检索前缀后编码，候选正文单独编码。`corpus_id` 把向量命中映射回原来的文件名、版本和区间。这样两条路径即使用不同的打分方式，仍可以认出同一段话。
+
+![两路候选融合后交给重排](assets/chapter04/03_融合重排-43aef4e8.svg)
+
+### 4.3.2　把名次换成可以相加的贡献
+
+[fusion.py · L5–14](../travel_assistant/fusion.py#L5-L14)
+
+```python
+seen = set()
+    for rank, item in enumerate(ranking, start=1):
+        key = (item["name"], item["version"], item["start"], item["end"])
+        if key in seen:
+            continue
+        seen.add(key)
+        items[key] = item
+        scores[key] = scores.get(key, 0) + 1 / (k + rank)
+keys = sorted(scores, key=scores.get, reverse=True)[:limit]
+return [{**items[key], "fusion_score": scores[key]} for key in keys]
+```
+
+B 得到 1/62 + 1/61 ≈ 0.032522，A 得到 1/61 + 1/63 ≈ 0.032266。B 领先。每一路单独维护 `seen`，相同片段在同一榜单重复出现不会多得一次分。同一文件里的两个不同区间仍是两个候选。
+
+[retrieval.py · L60–67](../travel_assistant/retrieval.py#L60-L67)
+
+```python
+pool = fuse([rank_lexical(candidates, query)[:window], dense[:window]], limit=2 * window)
+if mode == "hybrid":
+    return pool
+documents = [item["text"] for item in pool]
+check_length(cross.tokenizer, [query] * len(pool), 512, documents)
+## 小批次降低 CPU 内存峰值，仍用同一个模型逐对评分。
+results = cross.rank(query, documents, batch_size=2, show_progress_bar=False)
+return [{**pool[item["corpus_id"]], "rerank_score": float(item["score"])} for item in results]
+```
+
+选择 hybrid 时返回融合池。选择 rerank 时再把问题和候选正文成对交给重排器。重排只能改变池内顺序，漏掉的片段仍需扩大候选范围或重新提问。
+
+### 4.3.3～4.3.4　榜首缺少关键条件怎么办
+
+B 的末尾是 1700，站名对照从 2044 附近才开始。可以扩大回读范围，也可以核对候选 A。如果问“明天安检排队几分钟”，指南即使写了预留时间，也不能据此承诺排队时长。
+
+**试一试**　对比“融合排序”和“重排核对”。[练习](../travel_assistant/practice.py) 用真实词项候选与假设的第二路顺序计算融合分。演示中的语义名次和重排选择均为模拟，未测量模型效果。
+
+对应 [上游 retrieval.py · L48–69](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/retrieval.py#L48-L69) 和 [上游 fusion.py · L2–14](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/fusion.py#L2-L14)。工具仍叫 `search_knowledge`，变化发生在检索内部。

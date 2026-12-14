@@ -135,8 +135,9 @@ def main():
     parser.add_argument("--reserve", type=int, default=3000)
     parser.add_argument("--knowledge", action="store_true", help="用本地指南检索并回读")
     parser.add_argument("--knowledge-dir", type=Path)
+    parser.add_argument("--retrieval", choices=["lexical", "dense", "hybrid", "rerank"], default="lexical")
     args = parser.parse_args()
-    args.knowledge = args.knowledge or args.knowledge_dir is not None
+    args.knowledge = args.knowledge or args.knowledge_dir is not None or args.retrieval != "lexical"
     if not 0 <= args.reserve < args.max_tokens:
         parser.error("预留量必须非负且小于总预算。")
     if args.chat and (args.compare_skill or args.compare_discovery):
@@ -148,6 +149,7 @@ def main():
     config = load_config(args.maps, args.knowledge)
     if args.knowledge:
         config["knowledge_dir"] = args.knowledge_dir or ROOT / "cases/long_guide/knowledge"
+        config["retrieval"] = {"mode": args.retrieval}
     output = ROOT / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     if args.compare_discovery:
         task = args.task or CHECK_TASK

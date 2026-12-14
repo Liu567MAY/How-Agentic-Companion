@@ -39,7 +39,9 @@ async def assemble(search_client, output, *, config=None, mcp=False, maps=False,
         hint = register_skill(registry)
     if "knowledge_dir" in config:
         from knowledge import register_knowledge
-        register_knowledge(registry, config["knowledge_dir"])
+        from retrieval import make_ranker
+        ranker = make_ranker(config.get("retrieval", {}))
+        register_knowledge(registry, config["knowledge_dir"], ranker=ranker)
         hint += "\n先用 search_knowledge 定位，再用 read_source 核对条件。引用文件名、版本和字符区间。只根据实际回读内容回答，不能把指南快照当作实时信息。"
 
     async with AsyncExitStack() as stack:

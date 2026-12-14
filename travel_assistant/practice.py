@@ -22,6 +22,12 @@ def main():
     excerpt = read_source(GUIDES, hit["name"], hit["version"], hit["start"], hit["end"])
     print(hit["start"], hit["end"], excerpt["text"])
 
+    from fusion import fuse
+    # 仅演示两个榜单如何合并，第二路名次为假设值。
+    example = [hits[1], hits[2], hits[0]]
+    for item in fuse([hits, example]):
+        print(item["name"], item["start"], round(item["fusion_score"], 6))
+
 
 if __name__ == "__main__":
     main()
