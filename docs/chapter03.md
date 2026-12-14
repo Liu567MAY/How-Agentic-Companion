@@ -1,6 +1,6 @@
 # 第 3 章 · 理解上下文
 
-[3.1](#context) · [3.2](#state) · [3.3](#budget) · [3.4](#recover)
+[3.1](#context) · [3.2](#state) · [3.3](#budget) · [3.4](#recover) · [3.5](#cache)
 
 <a id="context"></a>
 ## 3.1 上下文与系统状态
@@ -180,7 +180,7 @@ for turn in reversed(turns[:-1]):
 <a id="recover"></a>
 ## 3.4 上下文压缩与恢复
 
-[打开本节演示](../visualizations/chapter03/demo/index.html#recover) · [查看本节代码](../travel_assistant/)
+[打开本节演示](../visualizations/chapter03/demo/index.html#recover) · [查看本节代码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/a001c4fcb28b58b6512504767aa26dbc88d87204/travel_assistant)
 
 > 只保留前 200 个字符，后面的返程依据还找得回来吗？
 
@@ -193,8 +193,8 @@ for turn in reversed(turns[:-1]):
 ![输入更新与归档回读](assets/chapter03/03-03.svg)
 
 1. 完整历史中保留原始工具结果。
-2. [compact](../travel_assistant/context.py#L107-L117) 在旧轮次的深拷贝中处理超过 500 字符的工具正文。它保留前 200 个字符和回读标识。截取预览并不会提炼含义。
-3. [Archive.save](../travel_assistant/context.py#L36-L41) 用原文的 SHA-256 作为键，保存原文。相同内容可以共用同一份归档。
+2. [compact](https://github.com/Liu567MAY/How-Agentic-Companion/blob/a001c4fcb28b58b6512504767aa26dbc88d87204/travel_assistant/context.py#L107-L117) 在旧轮次的深拷贝中处理超过 500 字符的工具正文。它保留前 200 个字符和回读标识。截取预览并不会提炼含义。
+3. [Archive.save](https://github.com/Liu567MAY/How-Agentic-Companion/blob/a001c4fcb28b58b6512504767aa26dbc88d87204/travel_assistant/context.py#L36-L41) 用原文的 SHA-256 作为键，保存原文。相同内容可以共用同一份归档。
 
 ### 3.4.2 两个编号各管什么
 
@@ -205,12 +205,54 @@ call = {"id": "recover-1", "type": "function", "function": {
 result = registry.execute(call)
 ```
 
-[这次回读](../travel_assistant/practice.py#L62-L76)有两个不同的标识。`archive_key` 说明取哪份内容，`recover-1` 用来配对这次新调用和它的结果。即使两次取的是同一份原文，调用仍然可以有不同的编号。
+[这次回读](https://github.com/Liu567MAY/How-Agentic-Companion/blob/a001c4fcb28b58b6512504767aa26dbc88d87204/travel_assistant/practice.py#L62-L76)有两个不同的标识。`archive_key` 说明取哪份内容，`recover-1` 用来配对这次新调用和它的结果。即使两次取的是同一份原文，调用仍然可以有不同的编号。
 
 在演示里切换「归档缺失」和「原文变化」。前者找不到文件，后者读到的内容与键不匹配。两个分支都返回错误。若原文已无法核验，就应明确缺少什么信息。若整轮已被淘汰，当前输入也可能没有回读键，此时还需要从现有行程或原始资料重新取证。
 
 ### 3.4.3 接回行动循环
 
-[main.py](../travel_assistant/main.py#L79-L109) 在继续对话时保留同一份状态、历史和输出目录。[harness.py](../travel_assistant/harness.py#L56-L76) 把回读注册为工具，每次模型调用都重新组装。拿到的完整原文现在属于当前轮，可能再次触及预算。练习实例把限额提高到 12,000 后重新检查；正常助手没有自动放宽预算的逻辑。
+[main.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/a001c4fcb28b58b6512504767aa26dbc88d87204/travel_assistant/main.py#L79-L109) 在继续对话时保留同一份状态、历史和输出目录。[harness.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/a001c4fcb28b58b6512504767aa26dbc88d87204/travel_assistant/harness.py#L56-L76) 把回读注册为工具，每次模型调用都重新组装。拿到的完整原文现在属于当前轮，可能再次触及预算。练习实例把限额提高到 12,000 后重新检查；正常助手没有自动放宽预算的逻辑。
 
 模拟一次连续修改。先要求「每天最多走 3 公里」，再确认「第二天 16:00 前返回」。旧行程仍然写着 17:00，应该以谁为准？先核对最新确认，再读旧文件取得版本，修改后按版本保存，最后回读。旧文件能告诉我们原来写了什么，当前确认决定这次要改成什么。
+
+<a id="cache"></a>
+## 3.5 缓存与计算复用
+
+[打开本节演示](../visualizations/chapter03/demo/index.html#cache) · [查看本节代码](../travel_assistant/)
+
+> 两次输入都包含同一段旅行资料，为什么改动一个代号也会影响复用？
+
+### 3.5.1～3.5.2 一次生成里的 KV 缓存
+
+先把注意力放在一次回答内部。预填充处理已有输入，给出第一个待生成 token 的预测。下一步把新 token 送回去，新增位置要算自己的查询、键和值。历史位置的键和值可以继续使用。
+
+![逐步解码与 KV 复用](assets/chapter03/03-04.svg)
+
+[演示中的单头示例](../visualizations/chapter03/demo/index.html#cache)固定查询向量 `(1, 2)`。[compare_kv](../travel_assistant/cache_demo.py#L15-L26) 将三对旧的 K、V 和一对新值交给同一个注意力函数。
+
+```python
+full = attention(query, prefix + [new_pair])
+cache = prefix.copy()
+cache.append(new_pair)
+reused = attention(query, cache)
+stale = attention(query, cache[:-1])
+```
+
+前两条路径得到同一加权结果 6.55724。漏掉新增位置，结果变为 4.87189。这个缩小的例子直接给定 K、V，说明新查询仍要读哪些值。真实模型还要核对位置、掩码和词表输出，可看[实验 3-3](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter03/3-3_kv_reuse)中的完整重算与增量路径。
+
+保留计算结果需要存储空间。以同一精度存放 K 和 V 时，粗略字节数为 `2 × 层数 × 批大小 × 序列长度 × KV 头数 × 每头维度 × 每元素字节数`。例如单批、2 层、4 个 KV 头、每头 64 维、每元素 2 字节，512 个位置约占 1 MiB，尚未计入分配开销。解码更快仍然要付出预填充和缓存占用。
+
+### 3.5.3～3.5.5 多次请求之间的共同前缀
+
+切到「跨请求前缀」。[common_prefix](../travel_assistant/cache_demo.py#L29-L43) 从开头向后比较，遇到首个不同 token 就停止。用相同资料，分别把代号 A 改成 B。
+
+![变化字段放在前后两处的差异](assets/chapter03/03-05.svg)
+
+| 布局 | 两份文本各自长度 | 连续相同的开头 |
+| --- | ---: | ---: |
+| 代号在前 | 204 | 2 |
+| 资料在前 | 204 | 202 |
+
+这是本地对文本编码后的比较。服务是否真的复用还会受模型、模板、缓存粒度和保留时间影响。原教程[实验 3-4](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter03/3-4_prefix_cache)检查了服务返回的命中字段。改变代号时，资料前置组在该次实验命中 1,408 个 token，代号前置组为 0。两套数字的测量对象不同。
+
+调顺序前要检查语义。系统指令的作用范围、时间顺序和工具调用配对都必须保留。若旅客把返程时间改成 16:00，应当让最新要求送达，即便会缩短可复用的前缀。
