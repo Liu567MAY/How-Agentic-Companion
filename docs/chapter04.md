@@ -1,6 +1,6 @@
 # 第 4 章 · 知识与记忆
 
-[4.1](#sources) · [4.2](#lexical) · [4.3](#ranking) · [4.4](#memory) · [4.5](#refresh)
+[4.1](#sources) · [4.2](#lexical) · [4.3](#ranking) · [4.4](#memory) · [4.5](#refresh) · [4.6](#summary)
 
 <a id="sources"></a>
 ## 4.1 外部知识与交互记忆
@@ -270,7 +270,7 @@ return {key: item for key, item in selected.items() if include_retracted or item
 <a id="refresh"></a>
 ## 4.5 知识与记忆的协同
 
-[交互演示](../visualizations/chapter04/demo/index.html#refresh) · [分节练习](../travel_assistant/practice.py)
+[交互演示](../visualizations/chapter04/demo/index.html#refresh) · [分节练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/25e115a77fdadee9adc0c4e5b7f9a1db10c876ba/travel_assistant/practice.py)
 
 **上次推荐了龙井村。现在我更喜欢历史建筑，能只把推荐理由换几个字吗？**
 
@@ -280,11 +280,11 @@ return {key: item for key, item in selected.items() if include_retracted or item
 
 ### 4.5.1　先检查检索到了哪座城市
 
-用这份[杭州](../travel_assistant/cases/long_guide/knowledge/hangzhou.md)与[苏州](../travel_assistant/cases/long_guide/knowledge/suzhou.md)快照做词项检索。“茶树”首条在杭州 [5440, 5860)；“历史建筑”前三条都来自苏州。把问题进一步落到“富义仓”，杭州 [6400, 6820) 才给出公共仓储建筑群的依据。这个区间没有给出从出发点走过去的里程。
+用这份[杭州](https://github.com/Liu567MAY/How-Agentic-Companion/blob/25e115a77fdadee9adc0c4e5b7f9a1db10c876ba/travel_assistant/cases/long_guide/knowledge/hangzhou.md)与[苏州](https://github.com/Liu567MAY/How-Agentic-Companion/blob/25e115a77fdadee9adc0c4e5b7f9a1db10c876ba/travel_assistant/cases/long_guide/knowledge/suzhou.md)快照做词项检索。“茶树”首条在杭州 [5440, 5860)；“历史建筑”前三条都来自苏州。把问题进一步落到“富义仓”，杭州 [6400, 6820) 才给出公共仓储建筑群的依据。这个区间没有给出从出发点走过去的里程。
 
 ### 4.5.2　下一次调用前，什么需要重读
 
-[harness.py · L71–78](../travel_assistant/harness.py#L71-L78)
+[harness.py · L71–78](https://github.com/Liu567MAY/How-Agentic-Companion/blob/25e115a77fdadee9adc0c4e5b7f9a1db10c876ba/travel_assistant/harness.py#L71-L78)
 
 ```python
 def build_input(builder, messages, tools, config):
@@ -299,7 +299,7 @@ def build_input(builder, messages, tools, config):
 
 先看证据是否过期，再查当前有效的记忆。两者最后都交回第三章的 ContextBuilder。旧的工具结果如果已不可信，下一次输入必须明确告诉模型。
 
-[knowledge.py · L109–118](../travel_assistant/knowledge.py#L109-L118)
+[knowledge.py · L109–118](https://github.com/Liu567MAY/How-Agentic-Companion/blob/25e115a77fdadee9adc0c4e5b7f9a1db10c876ba/travel_assistant/knowledge.py#L109-L118)
 
 ```python
 items = evidence.get("hits", [evidence])
@@ -316,7 +316,7 @@ return view
 
 只要这次结果中有文件改版或被删除，就把整条结果替换成 `source_changed`。处理对象是历史副本，原消息仍可追查。这里还能检查从归档取回的检索结果。
 
-[memory.py · L89–96](../travel_assistant/memory.py#L89-L96)
+[memory.py · L89–96](https://github.com/Liu567MAY/How-Agentic-Companion/blob/25e115a77fdadee9adc0c4e5b7f9a1db10c876ba/travel_assistant/memory.py#L89-L96)
 
 ```python
 records = current(path, user_id, task_id, include_retracted=True, at=at)
@@ -338,3 +338,75 @@ state.values.update(builder.state.values)
 **试一试**　切到“资料改版”。比较 JSON 里的历史与当前视图。再看“偏好修订”，这回文件版本不变，查找目标却变了。
 
 对应 [上游 harness.py · L86–95](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/harness.py#L86-L95)、[上游 knowledge.py · L88–118](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/knowledge.py#L88-L118) 和 [上游 memory.py · L87–106](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/memory.py#L87-L106)。配套入口沿用第三章的配置结构。
+
+<a id="summary"></a>
+## 4.6 本章小结
+
+[交互演示](../visualizations/chapter04/demo/index.html#summary) · [分节练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/practice.py)
+
+**换了会话，指南也更新了。助手凭什么还能推荐富义仓？**
+
+这次从结果倒着检查。推荐理由要能回到杭州指南；“历史建筑”来自已确认的兴趣；“每天最多 3 公里”来自本次任务。没有路线距离，就把它留作待核对项。
+
+### 一次调用里，前四章各做了什么
+
+| 从哪读 | 这次要找的东西 |
+| --- | --- |
+| [第一章 · 行动循环](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/loop.py) | 工具结果带着哪一个调用 ID 回来 |
+| [第二章 · 工具表](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/registry.py) | 哪个函数执行检索或原文回读 |
+| [第三章 · 输入组装](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/context.py) | 本轮请求中保留了哪些消息与约束 |
+| [第四章 · 刷新输入](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/harness.py#L71-L78) | 哪条证据已失效，哪条偏好仍有效 |
+
+[loop.py · L4–14](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/loop.py#L4-L14)
+
+```python
+for _ in range(max_calls):
+    reply = model(messages)
+    messages.append(reply)
+    calls = reply.get("tool_calls") or []
+    if not calls:
+        return reply.get("content") or ""
+    for call in calls:
+        result = run_tool(call)
+        messages.append({
+            "role": "tool", "tool_call_id": call["id"], "content": result,
+        })
+```
+
+循环依旧只判断模型有没有提出工具调用。第一次看见 `source_changed`，需要重新检索。第二次拿到片段，知道了去哪里读。第三次核对完原文，才有条件结束循环。
+
+### 跟一次可以复查的本地回放
+
+[practice.py · L70–79](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/practice.py#L70-L79)
+
+```python
+def model(messages):
+    visible, _ = build_input(builder, messages, registry.definitions(), config)
+    result = json.loads(visible[-1]["content"])
+    if result.get("error") == "source_changed":
+        assert "历史建筑" in visible[1]["content"]
+        name, args = "search_knowledge", {"query": "富义仓"}
+    elif "hits" in result:
+        best = result["hits"][0]
+        name = "read_source"
+        args = {k: best[k] for k in ("name", "version", "start", "end")}
+```
+
+[练习中的 model](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/practice.py#L70-L89) 用固定分支模拟决策。它把“富义仓”作为示例查询词，真实调用登记表、词项检索和原文回读。演示另有一条补查路径，展示宽泛搜索落到苏州后如何缩小范围。
+
+[practice.py · L80–85](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/practice.py#L80-L85)
+
+```python
+else:
+    assert result["ok"] and "公共仓储建筑群" in result["text"]
+    return {"role": "assistant", "content": (
+        f"富义仓保留了历史仓储建筑。依据 {result['name']} "
+        f"{result['version'][:12]} [{result['start']}, {result['end']})。"
+        "指南未提供这次步行距离，仍需核对 3 公里上限。")}
+```
+
+把结果对回 [杭州指南](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/cases/long_guide/knowledge/hangzhou.md)。文件版本前缀是 `8ab4a1cddd88`，命中区间 [6400, 6820)。可以解释仓储建筑与兴趣的关联，仍不能保证步行不超过 3 公里。
+
+**试一试**　切换“跨城补查”，留意工具结果怎样回到下一轮。再打开右侧对比，检查为什么这一节只需要新增练习，循环本身一行都不用改。
+
+对应 [上游 harness.py · L86–114](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/harness.py#L86-L114)、[上游 loop.py · L3–15](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/loop.py#L3-L15)。本节是对 4.5 完整实现的教学回放。

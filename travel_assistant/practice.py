@@ -58,6 +58,38 @@ def main():
         assert json.loads(history[-1]["content"]) == old
         print(view[1]["content"], view[-1]["content"])
 
+        # 只替换模型决策。登记、执行、消息回填和每轮输入组装都走本地实现。
+        from loop import agent_loop
+        from registry import ToolRegistry
+        from knowledge import register_knowledge
+        from memory import register_memory
+        registry = ToolRegistry()
+        register_knowledge(registry, GUIDES)
+        register_memory(registry, path, **scope)
+
+        def model(messages):
+            visible, _ = build_input(builder, messages, registry.definitions(), config)
+            result = json.loads(visible[-1]["content"])
+            if result.get("error") == "source_changed":
+                assert "历史建筑" in visible[1]["content"]
+                name, args = "search_knowledge", {"query": "富义仓"}
+            elif "hits" in result:
+                best = result["hits"][0]
+                name = "read_source"
+                args = {k: best[k] for k in ("name", "version", "start", "end")}
+            else:
+                assert result["ok"] and "公共仓储建筑群" in result["text"]
+                return {"role": "assistant", "content": (
+                    f"富义仓保留了历史仓储建筑。依据 {result['name']} "
+                    f"{result['version'][:12]} [{result['start']}, {result['end']})。"
+                    "指南未提供这次步行距离，仍需核对 3 公里上限。")}
+            print(name, args)
+            return {"role": "assistant", "content": "", "tool_calls": [
+                {"id": name, "type": "function", "function": {
+                    "name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}
+
+        print(agent_loop(history, model, registry.execute))
+
 
 if __name__ == "__main__":
     main()

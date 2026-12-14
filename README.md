@@ -35,7 +35,7 @@
 | 3.6 上下文设计与评价 | [预算核验](https://github.com/Liu567MAY/How-Agentic-Companion/blob/87f56204fed710621b0b0b49502bdc46ab98c7d9/travel_assistant/evaluate.py) | [成本与质量](docs/chapter03.md#evaluate) | [本地核对与教材实验](visualizations/chapter03/demo/index.html#evaluate) |
 | 3.7 本章小结 | [执行入口](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/harness.py) | [跟踪确认状态](docs/chapter03.md#summary) | [完整循环与超限停止](visualizations/chapter03/demo/index.html#summary) |
 
-## 第四章 · 知识与记忆
+## [第四章 · 知识与记忆](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-04)
 
 | 小节 | 代码 | 导读 | 交互演示 |
 | --- | --- | --- | --- |
@@ -43,15 +43,17 @@
 | 4.2 资料组织与基础检索 | [词项检索](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/knowledge.py) | [切分与回读](docs/chapter04.md#lexical) | [定位地铁站名](visualizations/chapter04/demo/index.html#lexical) |
 | 4.3 语义检索与有据回答 | [候选融合](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5231c3f4a72ffefef3b5cc10e7963284093d003f/travel_assistant/fusion.py) | [融合与重排](docs/chapter04.md#ranking) | [对照两路名次](visualizations/chapter04/demo/index.html#ranking) |
 | 4.4 持久记忆的构建 | [偏好存储](https://github.com/Liu567MAY/How-Agentic-Companion/blob/3c3b86cb20c65ecdad17b3c6b4bd275f9d7dc2a0/travel_assistant/memory.py) | [确认与撤回](docs/chapter04.md#memory) | [追踪修订和生效时间](visualizations/chapter04/demo/index.html#memory) |
-| 4.5 知识与记忆的协同 | [输入刷新](travel_assistant/harness.py) | [证据与要求](docs/chapter04.md#refresh) | [对照偏好与资料更新](visualizations/chapter04/demo/index.html#refresh) |
+| 4.5 知识与记忆的协同 | [输入刷新](https://github.com/Liu567MAY/How-Agentic-Companion/blob/25e115a77fdadee9adc0c4e5b7f9a1db10c876ba/travel_assistant/harness.py) | [证据与要求](docs/chapter04.md#refresh) | [对照偏好与资料更新](visualizations/chapter04/demo/index.html#refresh) |
+| 4.6 本章小结 | [完整回放](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-04/travel_assistant/practice.py) | [四章串联](docs/chapter04.md#summary) | [重查与跨城补查](visualizations/chapter04/demo/index.html#summary) |
 
 ## 对比章节代码
 
-从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。第三章在模型调用前加入上下文组装。以下命令只对比相邻两章的旅行助手代码。
+从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。第三章在模型调用前加入上下文组装，第四章接入指南检索与跨会话偏好。以下命令只对比相邻两章的旅行助手代码。
 
 ```bash
 git diff chapter-01 chapter-02 -- travel_assistant/
 git diff chapter-02 chapter-03 -- travel_assistant/
+git diff chapter-03 chapter-04 -- travel_assistant/
 ```
 
 ## 资料来源与改编说明
