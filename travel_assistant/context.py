@@ -2,6 +2,12 @@
 import copy
 import json
 
+import tiktoken
+
+
+class ContextBudgetExceeded(ValueError):
+    pass
+
 
 class TaskState:
     def __init__(self):
@@ -54,16 +60,34 @@ def split_turns(messages):
 
 
 class ContextBuilder:
-    def __init__(self, state):
+    def __init__(self, state, max_tokens=12000, reserve_tokens=3000):
+        if not 0 <= reserve_tokens < max_tokens:
+            raise ValueError("预留量必须小于总预算")
         self.state = state
+        self.limit = max_tokens - reserve_tokens
+        self.encoding = tiktoken.get_encoding("cl100k_base")
+
+    def estimate(self, messages, tools):
+        # 统一参考口径，包含工具定义；不是远端模型的精确 token 数。
+        text = json.dumps({"messages": messages, "tools": tools}, ensure_ascii=False)
+        return len(self.encoding.encode(text, disallowed_special=()))
 
     def build(self, messages, tools):
         system, turns = split_turns(messages)
         if not turns:
             raise ValueError("缺少当前用户任务")
         state = [self.state.message()] if self.state.values else []
-        current = state + turns[-1]
-        previous = [m for turn in turns[:-1] for m in turn]
-        view = copy.deepcopy(system + previous + current)
-        return view, {"history_messages": len(messages), "input_messages": len(view),
-                      "tool_definitions": len(tools)}
+        required = system + state + turns[-1]
+        if self.estimate(required, tools) > self.limit:
+            raise ContextBudgetExceeded("当前任务、约束与新结果已超预算，停止提交。")
+        selected = []
+        for turn in reversed(turns[:-1]):
+            candidate = turn
+            trial = system + candidate + selected + state + turns[-1]
+            if self.estimate(trial, tools) > self.limit:
+                break
+            selected = candidate + selected
+        view = copy.deepcopy(system + selected + state + turns[-1])
+        return view, {"estimated_tokens": self.estimate(view, tools),
+                      "input_limit": self.limit, "history_messages": len(messages),
+                      "input_messages": len(view)}

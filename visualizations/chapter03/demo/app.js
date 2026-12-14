@@ -324,9 +324,11 @@ $("#trace").ontoggle=()=>{
 };
 const lessons = {
   state: stateLesson,
+  budget: budgetLesson,
 };
 const sections = {
  state:["3.2","上下文内容与任务状态",["用户确认","资料中的建议"]],
+ budget:["3.3","输入预算与内容选择",["输入预算","排版与计数"]],
 };
 let lesson="",variant=0,limit=900;
 const graph=$("#graph"), initialGraph=graph.innerHTML;

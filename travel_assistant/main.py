@@ -81,7 +81,8 @@ def run_once(args, config, output, task, *, skill, discovery=False):
     output.mkdir(parents=True)
     print("本次输出目录：", output)
     state = TaskState()
-    builder = ContextBuilder(state)
+    builder = ContextBuilder(state,
+                             max_tokens=args.max_tokens, reserve_tokens=args.reserve)
     try:
         while True:
             (output / "state.json").write_text(
@@ -128,7 +129,11 @@ def main():
     mode.add_argument("--compare-discovery", action="store_true", help="实验 2-5：对照全量提供与按需发现")
     parser.add_argument("--task", help="替换本次任务")
     parser.add_argument("--chat", action="store_true", help="保留历史和已确认约束，继续修改同一份行程")
+    parser.add_argument("--max-tokens", type=int, default=12000)
+    parser.add_argument("--reserve", type=int, default=3000)
     args = parser.parse_args()
+    if not 0 <= args.reserve < args.max_tokens:
+        parser.error("预留量必须非负且小于总预算。")
     if args.chat and (args.compare_skill or args.compare_discovery):
         parser.error("多轮修改和两组对照请分开进行。")
     if args.discovery and (args.compare_skill or args.compare_discovery):

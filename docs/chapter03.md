@@ -1,6 +1,6 @@
 # 第 3 章 · 理解上下文
 
-[3.1](#context) · [3.2](#state)
+[3.1](#context) · [3.2](#state) · [3.3](#budget)
 
 <a id="context"></a>
 ## 3.1 上下文与系统状态
@@ -74,7 +74,7 @@ view = copy.deepcopy(system + [message for turn in turns for message in turn])
 <a id="state"></a>
 ## 3.2 上下文内容与任务状态
 
-[打开本节演示](../visualizations/chapter03/demo/index.html#state) · [查看本节代码](../travel_assistant/)
+[打开本节演示](../visualizations/chapter03/demo/index.html#state) · [查看本节代码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/5a38f100954f1b7a57ab5093ff1d094c6aa5e93f/travel_assistant)
 
 > 同一行 `/walk 3`，旅客发来一次，景点公告里又出现一次。哪一次能修改行程？
 
@@ -82,17 +82,17 @@ view = copy.deepcopy(system + [message for turn in turns for message in turn])
 
 ### 3.2.1 谁说的，管到哪里
 
-沿着 [main.py 的 user_update](../travel_assistant/main.py#L47-L66) 往下读。这里专门处理继续对话时的用户输入。普通提问直接返回，确认命令先解析字段、核对数值或时间，最后才调用下面这行。
+沿着 [main.py 的 user_update](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5a38f100954f1b7a57ab5093ff1d094c6aa5e93f/travel_assistant/main.py#L47-L66) 往下读。这里专门处理继续对话时的用户输入。普通提问直接返回，确认命令先解析字段、核对数值或时间，最后才调用下面这行。
 
 ```python
 state.confirm(field, confirmed, text)
 ```
 
-而工具走的是 [loop.py](../travel_assistant/loop.py#L10-L14) 里的 `run_tool → messages.append`。同样的文字出现在工具正文里，程序只保存这条观察。它没有经过确认入口。
+而工具走的是 [loop.py](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5a38f100954f1b7a57ab5093ff1d094c6aa5e93f/travel_assistant/loop.py#L10-L14) 里的 `run_tool → messages.append`。同样的文字出现在工具正文里，程序只保存这条观察。它没有经过确认入口。
 
 ### 3.2.2 怎样保留最新要求
 
-[TaskState](../travel_assistant/context.py#L6-L18) 用字段名区分「覆盖」与「追加」。试着推演三条命令。
+[TaskState](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5a38f100954f1b7a57ab5093ff1d094c6aa5e93f/travel_assistant/context.py#L6-L18) 用字段名区分「覆盖」与「追加」。试着推演三条命令。
 
 ```python
 state.confirm("walk_km_per_day", 8, "/walk 8")
@@ -107,7 +107,7 @@ state = [self.state.message()] if self.state.values else []
 current = state + turns[-1]
 ```
 
-这两行发生在[每次组装之前](../travel_assistant/context.py#L64-L67)。此时旧消息仍在，当前要求另外放在本轮任务前。这里的确认命令是明确入口，普通自然语言消息不会自动被提取到状态表里。
+这两行发生在[每次组装之前](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5a38f100954f1b7a57ab5093ff1d094c6aa5e93f/travel_assistant/context.py#L64-L67)。此时旧消息仍在，当前要求另外放在本轮任务前。这里的确认命令是明确入口，普通自然语言消息不会自动被提取到状态表里。
 
 ### 3.2.3～3.2.4 哪些证据需要重读
 
@@ -119,3 +119,60 @@ current = state + turns[-1]
 | 旅行指南中的某条核验要求 | 若原文已离开视图，重新加载指南 |
 
 工具定义只能说明能做什么。计划中的「准备保存」也不能证明文件已写入。遇到前后矛盾，先核对证据取得的时间和适用范围，再决定是否需要重新读取。
+
+<a id="budget"></a>
+## 3.3 输入预算与内容选择
+
+[打开本节演示](../visualizations/chapter03/demo/index.html#budget) · [查看本节代码](../travel_assistant/)
+
+> 给助手多留一条旧消息，为什么有时候要多留四条？
+
+### 3.3.1 字符数、token 和请求
+
+[对比排版](../visualizations/chapter03/demo/index.html#budget)时，选择「排版与计数」。同一个对象 `{"km":3,"return":"16:00"}`，紧凑写法为 25 个字符，缩进两格后是 34 个字符。用本例的 `cl100k_base` 分别编码，得到 11 和 18 个 token。两份 JSON 解析后的值相同。
+
+![消息展开为序列](assets/chapter03/03-02.png)
+
+结构化消息还要经过模板展开。图中的角色与结束标记用于说明额外开销。本章 [estimate](../travel_assistant/context.py#L70-L73) 使用统一的参考口径，连工具定义一起计入估算。
+
+```python
+text = json.dumps({"messages": messages, "tools": tools}, ensure_ascii=False)
+return len(self.encoding.encode(text, disallowed_special=()))
+```
+
+这组数适合在同一口径下做比较。服务端的真实用量要看返回记录。想比较不同分词器，可以继续读[上游实验 3-1](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter03/3-1_tokenization)。
+
+### 3.3.2 先给回答留位置
+
+```python
+self.limit = max_tokens - reserve_tokens
+```
+
+演示初始总量是 2,400，预留 1,500，可用于输入的是 900。滑块调的是扣完预留的额度。这里只控制发出请求前的检查，预留量不会直接成为模型生成参数。
+
+### 3.3.3～3.3.4 哪一轮能留下来
+
+打开[组装器](../travel_assistant/context.py#L75-L93)。必选部分先单独试算，超过限额就抛出 `ContextBudgetExceeded`。通过之后再考虑旧轮次。
+
+```python
+for turn in reversed(turns[:-1]):
+    candidate = turn
+    trial = system + candidate + selected + state + turns[-1]
+    if self.estimate(trial, tools) > self.limit:
+        break
+    selected = candidate + selected
+```
+
+从近往远尝试，选中后往前插，所以最后发出时仍按时间顺序排列。遇到放不下的整轮就停，未继续挑选更早的短消息。
+
+[拖动预算滑块](../visualizations/chapter03/demo/index.html#budget)。这里用 [make_history](../travel_assistant/practice.py#L9-L26) 构造五轮相同长度的资料核对，在 [sample](../travel_assistant/practice.py) 中加入两项确认要求。只登记 read_document，本节按原样保留完整轮次。悬在边界上的几次变化最容易看懂。
+
+| 输入限额 | 发生的变化 |
+| ---: | --- |
+| 265 | 必选内容都放不下，停止提交 |
+| 266 | 仅保留系统消息、确认状态和本轮任务 |
+| 677 → 678 | 最近一轮整体进入，输入由 3 条变为 7 条 |
+| 1,090 | 再加入一轮，共 11 条 |
+| 2,326 | 五轮均保留，加上状态消息，共 23 条 |
+
+每轮四条分别是用户、带工具调用的助手、工具结果、助手回复。单独留下工具结果会丢失来由。这些阈值只属于这份构造样例，换一份正文或多开放一个工具，就要重新估算。
