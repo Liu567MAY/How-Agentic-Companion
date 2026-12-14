@@ -42,6 +42,22 @@ def main():
                 source="这次兴趣改为历史建筑", expected_revision=1)
         print(current(path, **scope))
 
+        import json
+        from context import Archive, ContextBuilder
+        from harness import build_input
+        config = {"memory_path": path, "scope": scope, "knowledge_dir": GUIDES}
+        builder = ContextBuilder(state, Archive(Path(tmp) / "archive"))
+        old = {**excerpt, "version": "old"}
+        history = [{"role": "system", "content": "根据指南与偏好回答。"},
+                   {"role": "user", "content": "按我的兴趣推荐地点。"},
+                   {"role": "assistant", "content": "", "tool_calls": [
+                       {"id": "r1", "type": "function", "function": {"name": "read_source", "arguments": "{}"}}]},
+                   {"role": "tool", "tool_call_id": "r1", "content": json.dumps(old, ensure_ascii=False)}]
+        view, _ = build_input(builder, history, [], config)
+        assert json.loads(view[-1]["content"])["error"] == "source_changed"
+        assert json.loads(history[-1]["content"]) == old
+        print(view[1]["content"], view[-1]["content"])
+
 
 if __name__ == "__main__":
     main()

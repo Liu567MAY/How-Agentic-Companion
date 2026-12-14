@@ -1,6 +1,6 @@
 # 第 4 章 · 知识与记忆
 
-[4.1](#sources) · [4.2](#lexical) · [4.3](#ranking) · [4.4](#memory)
+[4.1](#sources) · [4.2](#lexical) · [4.3](#ranking) · [4.4](#memory) · [4.5](#refresh)
 
 <a id="sources"></a>
 ## 4.1 外部知识与交互记忆
@@ -197,11 +197,11 @@ B 的末尾是 1700，站名对照从 2044 附近才开始。可以扩大回读�
 <a id="memory"></a>
 ## 4.4 持久记忆的构建
 
-[交互演示](../visualizations/chapter04/demo/index.html#memory) · [分节练习](../travel_assistant/practice.py)
+[交互演示](../visualizations/chapter04/demo/index.html#memory) · [分节练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/3c3b86cb20c65ecdad17b3c6b4bd275f9d7dc2a0/travel_assistant/practice.py)
 
 **“请记住我喜欢茶文化。”模型说“记住了”，下一次就一定能读到吗？**
 
-把[对话样例](../travel_assistant/cases/preference_chat/dialogue.json)的第一条和第二条放在一起看。第二条换了会话，助手必须从当前用户、当前行程的记录中重新取得兴趣。
+把[对话样例](https://github.com/Liu567MAY/How-Agentic-Companion/blob/3c3b86cb20c65ecdad17b3c6b4bd275f9d7dc2a0/travel_assistant/cases/preference_chat/dialogue.json)的第一条和第二条放在一起看。第二条换了会话，助手必须从当前用户、当前行程的记录中重新取得兴趣。
 
 ### 4.4.1～4.4.2　要留下什么
 
@@ -211,7 +211,7 @@ B 的末尾是 1700，站名对照从 2044 附近才开始。可以扩大回读�
 
 ### 4.4.3　提议和保存隔着一次用户确认
 
-[memory_review.py · L16–19](../travel_assistant/memory_review.py#L16-L19)
+[memory_review.py · L16–19](https://github.com/Liu567MAY/How-Agentic-Companion/blob/3c3b86cb20c65ecdad17b3c6b4bd275f9d7dc2a0/travel_assistant/memory_review.py#L16-L19)
 
 ```python
 def propose(self, field, value, quote):
@@ -222,7 +222,7 @@ def propose(self, field, value, quote):
 
 引文必须出现在本轮用户消息中。这个检查能挡住无关引文，却无法判断“朋友喜欢茶文化”是不是用户自己的偏好。因此还要把原话和候选值展示给用户。
 
-[memory_review.py · L27–34](../travel_assistant/memory_review.py#L27-L34)
+[memory_review.py · L27–34](https://github.com/Liu567MAY/How-Agentic-Companion/blob/3c3b86cb20c65ecdad17b3c6b4bd275f9d7dc2a0/travel_assistant/memory_review.py#L27-L34)
 
 ```python
 before = current(self.path, **self.scope, include_retracted=True).get(field)
@@ -235,13 +235,13 @@ return {"ok": True, "status": "awaiting_user_confirmation", "candidate": self.pe
         "hint": "仅为候选，尚未保存。宿主会展示候选并请求用户确认，不能宣称已记住。"}
 ```
 
-此时只有 pending。宿主在 [回答之后](../travel_assistant/main.py#L102-L103) 调用 ask，用户选择保存才会进入 accept。提交时再次检查版本，避免一条较早的提议覆盖后来的修改。
+此时只有 pending。宿主在 [回答之后](https://github.com/Liu567MAY/How-Agentic-Companion/blob/3c3b86cb20c65ecdad17b3c6b4bd275f9d7dc2a0/travel_assistant/main.py#L102-L103) 调用 ask，用户选择保存才会进入 accept。提交时再次检查版本，避免一条较早的提议覆盖后来的修改。
 
 ![一条确认信息的保存读取与修订](assets/chapter04/04_记忆生命周期-0ed0713e.svg)
 
 ### 4.4.4　撤回以后，为什么不能先排除空值
 
-[memory.py · L47–55](../travel_assistant/memory.py#L47-L55)
+[memory.py · L47–55](https://github.com/Liu567MAY/How-Agentic-Companion/blob/3c3b86cb20c65ecdad17b3c6b4bd275f9d7dc2a0/travel_assistant/memory.py#L47-L55)
 
 ```python
 rows = db.execute("""SELECT p.* FROM preferences p
@@ -266,3 +266,75 @@ return {key: item for key, item in selected.items() if include_retracted or item
 **试一试**　切换“拒绝保存”和“撤回上限”，比较最终查询。两种情况下都看不到有效值，只有撤回留下了一条新修订。
 
 对应 [上游 memory_review.py · L16–64](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/memory_review.py#L16-L64)、[上游 memory.py · L37–78](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/memory.py#L37-L78)。本节沿用上游的候选和存储实现，用配套仓库已有的 main.py 接入。
+
+<a id="refresh"></a>
+## 4.5 知识与记忆的协同
+
+[交互演示](../visualizations/chapter04/demo/index.html#refresh) · [分节练习](../travel_assistant/practice.py)
+
+**上次推荐了龙井村。现在我更喜欢历史建筑，能只把推荐理由换几个字吗？**
+
+把问题和指南固定，只修改一个字段。上次的“茶树”可以支持龙井村的推荐，却无法证明富义仓的用途。偏好决定要找什么，原文决定能说到哪一步。
+
+![资料依据与当前要求共同进入判断](assets/chapter04/4-8_06_联合输入-51ec2473.png)
+
+### 4.5.1　先检查检索到了哪座城市
+
+用这份[杭州](../travel_assistant/cases/long_guide/knowledge/hangzhou.md)与[苏州](../travel_assistant/cases/long_guide/knowledge/suzhou.md)快照做词项检索。“茶树”首条在杭州 [5440, 5860)；“历史建筑”前三条都来自苏州。把问题进一步落到“富义仓”，杭州 [6400, 6820) 才给出公共仓储建筑群的依据。这个区间没有给出从出发点走过去的里程。
+
+### 4.5.2　下一次调用前，什么需要重读
+
+[harness.py · L71–78](../travel_assistant/harness.py#L71-L78)
+
+```python
+def build_input(builder, messages, tools, config):
+    if "knowledge_dir" in config:
+        from knowledge import refresh_evidence
+        messages = refresh_evidence(messages, config["knowledge_dir"])
+    if "memory_path" in config:
+        from memory import build_with_memory
+        return build_with_memory(builder, messages, tools, config["memory_path"], **config["scope"])
+    return builder.build(messages, tools)
+```
+
+先看证据是否过期，再查当前有效的记忆。两者最后都交回第三章的 ContextBuilder。旧的工具结果如果已不可信，下一次输入必须明确告诉模型。
+
+[knowledge.py · L109–118](../travel_assistant/knowledge.py#L109-L118)
+
+```python
+items = evidence.get("hits", [evidence])
+    stale = [item["name"] for item in items if isinstance(item, dict)
+             and "name" in item and "version" in item
+             and latest.get(item["name"], {}).get("version") != item["version"]]
+    if stale:
+        message["content"] = json.dumps({
+            "ok": False, "error": "source_changed", "sources": sorted(set(stale)),
+            "hint": "这些资料已更新或删除，请重新检索并回读；旧结果不再作为当前依据。",
+        }, ensure_ascii=False)
+return view
+```
+
+只要这次结果中有文件改版或被删除，就把整条结果替换成 `source_changed`。处理对象是历史副本，原消息仍可追查。这里还能检查从归档取回的检索结果。
+
+[memory.py · L89–96](../travel_assistant/memory.py#L89-L96)
+
+```python
+records = current(path, user_id, task_id, include_retracted=True, at=at)
+for field, record in records.items():
+    # 撤回也要进入当前状态，避免旧工具结果继续充当有效偏好。
+    state.confirm(field, record["value"], record["source"])
+    state.values[field]["origin"] = "saved_memory"
+    state.values[field]["revision"] = record["revision"]
+## 本轮明确要求覆盖历史偏好，但不回写长期存储。
+state.values.update(builder.state.values)
+```
+
+本轮明确要求最后覆盖同名字段。临时把步行上限设成 2 公里，不会自动把持久记录的 3 公里改掉。
+
+### 4.5.3～4.5.4　怎样定位推荐错误
+
+先看命中的城市，再看回读版本，接着核对本轮输入里的兴趣与步行要求，最后检查回答里有没有多出来的承诺。换成活动公告时也一样，改动截止日期后，旧片段应失效，下一次引用要带新版本。
+
+**试一试**　切到“资料改版”。比较 JSON 里的历史与当前视图。再看“偏好修订”，这回文件版本不变，查找目标却变了。
+
+对应 [上游 harness.py · L86–95](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/harness.py#L86-L95)、[上游 knowledge.py · L88–118](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/knowledge.py#L88-L118) 和 [上游 memory.py · L87–106](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/memory.py#L87-L106)。配套入口沿用第三章的配置结构。

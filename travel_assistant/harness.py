@@ -49,6 +49,8 @@ async def assemble(search_client, output, *, config=None, review=None, mcp=False
         if review is not None:
             review.register(registry)
         hint += "\n按本行程的确认记录回答，本轮明确要求优先。只为用户明确要求长期保存的偏好提出候选。用户确认前不得宣称已保存。"
+    if "knowledge_dir" in config:
+        hint += "\n遇到 source_changed 请重新检索并回读，不能继续引用旧版本。"
 
     async with AsyncExitStack() as stack:
         if mcp:
@@ -67,6 +69,9 @@ async def assemble(search_client, output, *, config=None, review=None, mcp=False
 
 
 def build_input(builder, messages, tools, config):
+    if "knowledge_dir" in config:
+        from knowledge import refresh_evidence
+        messages = refresh_evidence(messages, config["knowledge_dir"])
     if "memory_path" in config:
         from memory import build_with_memory
         return build_with_memory(builder, messages, tools, config["memory_path"], **config["scope"])

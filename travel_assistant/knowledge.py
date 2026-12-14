@@ -1,5 +1,7 @@
 """扫描本地 Markdown，按词项检索；返回可回查的原文位置和版本。"""
+import copy
 import hashlib
+import json
 from pathlib import Path
 import re
 from rank_bm25 import BM25Okapi
@@ -81,6 +83,39 @@ def read_source(directory, name, version, start=0, end=None):
                 "hint": "按检索命中的字符位置回读，每次最多 2000 字符；end 不包含在范围内。"}
     return {"ok": True, **doc, "text": doc["text"][start:end],
             "start": start, "end": end, "length": length, "partial": start > 0 or end < length}
+
+
+def refresh_evidence(messages, directory):
+    """在提交新输入前移除已失效的工具证据，完整历史保持原样。"""
+    view = copy.deepcopy(messages)
+    latest = documents(directory)
+    calls = {}
+    for message in view:
+        for call in message.get("tool_calls") or []:
+            calls[call["id"]] = call["function"]["name"]
+        if message["role"] != "tool":
+            continue
+        tool = calls.get(message.get("tool_call_id"))
+        if tool not in {"search_knowledge", "read_source", "read_archive"}:
+            continue
+        try:
+            result = json.loads(message["content"])
+            # read_archive 可能回读了此前的检索工具结果。
+            evidence = json.loads(result["text"]) if tool == "read_archive" else result
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not isinstance(evidence, dict):
+            continue
+        items = evidence.get("hits", [evidence])
+        stale = [item["name"] for item in items if isinstance(item, dict)
+                 and "name" in item and "version" in item
+                 and latest.get(item["name"], {}).get("version") != item["version"]]
+        if stale:
+            message["content"] = json.dumps({
+                "ok": False, "error": "source_changed", "sources": sorted(set(stale)),
+                "hint": "这些资料已更新或删除，请重新检索并回读；旧结果不再作为当前依据。",
+            }, ensure_ascii=False)
+    return view
 
 
 def register_knowledge(registry, directory, size=420, overlap=100, ranker=None):
