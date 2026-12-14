@@ -1,8 +1,9 @@
-"""第 2.6 节教学重建：在同一登记表上控制工具可见范围。"""
+"""第 3.1 节教学重建：每次模型调用前，从完整历史组装本轮输入。"""
 import asyncio
 import json
 from contextlib import AsyncExitStack, asynccontextmanager
 
+from context import ContextBuilder
 from loop import agent_loop
 from model_client import call_model
 from plan_tools import register_plan_tools
@@ -60,11 +61,17 @@ async def run_agent(messages, config, search_client, output, *, mcp=False, maps=
         if hint:
             messages[0]["content"] += "\n" + hint
 
+        builder = ContextBuilder()
+
         def model(current):
             tools = registry.definitions()
+            view, diagnostics = builder.build(current, tools)
+            request = {"messages": view, "tools": tools}
             with (output / "requests.jsonl").open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps({"messages": current, "tools": tools}, ensure_ascii=False) + "\n")
-            reply, usage = call_model(current, config, tools)
+                stream.write(json.dumps(request, ensure_ascii=False) + "\n")
+            with (output / "diagnostics.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(diagnostics, ensure_ascii=False) + "\n")
+            reply, usage = call_model(view, config, tools)
             with (output / "usage.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(usage, ensure_ascii=False) + "\n")
             return reply
