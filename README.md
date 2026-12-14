@@ -35,6 +35,12 @@
 | 3.6 上下文设计与评价 | [预算核验](https://github.com/Liu567MAY/How-Agentic-Companion/blob/87f56204fed710621b0b0b49502bdc46ab98c7d9/travel_assistant/evaluate.py) | [成本与质量](docs/chapter03.md#evaluate) | [本地核对与教材实验](visualizations/chapter03/demo/index.html#evaluate) |
 | 3.7 本章小结 | [执行入口](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/harness.py) | [跟踪确认状态](docs/chapter03.md#summary) | [完整循环与超限停止](visualizations/chapter03/demo/index.html#summary) |
 
+## 第四章 · 知识与记忆
+
+| 小节 | 代码 | 导读 | 交互演示 |
+| --- | --- | --- | --- |
+| 4.1 外部知识与交互记忆 | [指南读取](travel_assistant/knowledge.py) | [信息来源](docs/chapter04.md#sources) | [切换会话](visualizations/chapter04/demo/index.html#sources) |
+
 ## 对比章节代码
 
 从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。第三章在模型调用前加入上下文组装。以下命令只对比相邻两章的旅行助手代码。
@@ -51,5 +57,6 @@ git diff chapter-02 chapter-03 -- travel_assistant/
 - [第一章原始代码](https://github.com/datawhalechina/how-agentic/tree/5ecd5d554b347f343a343622dc8763c0e5e8854e/code/chapter01) · 保留原教程的旅行资料，调整了 `main.py` 的配置读取路径，使其从脚本所在目录读取配置。
 - [第二章原始代码](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter02/travel_assistant) · 本仓库按教学顺序重建了中间版本，从读取和搜索开始，逐步接入行程读写、MCP、Skill 和工具发现。
 - [第三章原始代码](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter03/travel_assistant/context.py) · 按小节逐步接入上下文组装器，演示保留各阶段的源码快照。
+- [第四章原始代码](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant) · 沿用配套仓库的行动循环与入口，按小节重组检索和记忆代码。杭州与苏州指南来自维基导游，保留[快照来源及署名](travel_assistant/cases/long_guide/sources.json)，采用 CC BY-SA 4.0 许可。
 
 交互演示展示各阶段的源码快照，消息和工具结果均为模拟数据。
