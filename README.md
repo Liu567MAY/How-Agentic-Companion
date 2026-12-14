@@ -48,12 +48,12 @@
 
 ## 对比章节代码
 
-从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。第三章在模型调用前加入上下文组装，第四章接入指南检索与跨会话偏好。以下命令只对比相邻两章的旅行助手代码。
+从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。第三章在模型调用前加入上下文组装，第四章接入指南检索与跨会话偏好。以下命令只对比相邻两章的 Python 源码，包含子目录中的 `.py` 文件，跳过旅行指南和示例数据。
 
 ```bash
-git diff chapter-01 chapter-02 -- travel_assistant/
-git diff chapter-02 chapter-03 -- travel_assistant/
-git diff chapter-03 chapter-04 -- travel_assistant/
+git diff chapter-01 chapter-02 -- "travel_assistant/*.py"
+git diff chapter-02 chapter-03 -- "travel_assistant/*.py"
+git diff chapter-03 chapter-04 -- "travel_assistant/*.py"
 ```
 
 ## 资料来源与改编说明
