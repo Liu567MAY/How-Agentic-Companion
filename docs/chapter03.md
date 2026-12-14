@@ -1,6 +1,6 @@
 # 第 3 章 · 理解上下文
 
-[3.1](#context) · [3.2](#state) · [3.3](#budget) · [3.4](#recover) · [3.5](#cache)
+[3.1](#context) · [3.2](#state) · [3.3](#budget) · [3.4](#recover) · [3.5](#cache) · [3.6](#evaluate)
 
 <a id="context"></a>
 ## 3.1 上下文与系统状态
@@ -218,7 +218,7 @@ result = registry.execute(call)
 <a id="cache"></a>
 ## 3.5 缓存与计算复用
 
-[打开本节演示](../visualizations/chapter03/demo/index.html#cache) · [查看本节代码](../travel_assistant/)
+[打开本节演示](../visualizations/chapter03/demo/index.html#cache) · [查看本节代码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/4bd916168d9321c717760763e16ea84c096f6aa9/travel_assistant)
 
 > 两次输入都包含同一段旅行资料，为什么改动一个代号也会影响复用？
 
@@ -228,7 +228,7 @@ result = registry.execute(call)
 
 ![逐步解码与 KV 复用](assets/chapter03/03-04.svg)
 
-[演示中的单头示例](../visualizations/chapter03/demo/index.html#cache)固定查询向量 `(1, 2)`。[compare_kv](../travel_assistant/cache_demo.py#L15-L26) 将三对旧的 K、V 和一对新值交给同一个注意力函数。
+[演示中的单头示例](../visualizations/chapter03/demo/index.html#cache)固定查询向量 `(1, 2)`。[compare_kv](https://github.com/Liu567MAY/How-Agentic-Companion/blob/4bd916168d9321c717760763e16ea84c096f6aa9/travel_assistant/cache_demo.py#L15-L26) 将三对旧的 K、V 和一对新值交给同一个注意力函数。
 
 ```python
 full = attention(query, prefix + [new_pair])
@@ -244,7 +244,7 @@ stale = attention(query, cache[:-1])
 
 ### 3.5.3～3.5.5 多次请求之间的共同前缀
 
-切到「跨请求前缀」。[common_prefix](../travel_assistant/cache_demo.py#L29-L43) 从开头向后比较，遇到首个不同 token 就停止。用相同资料，分别把代号 A 改成 B。
+切到「跨请求前缀」。[common_prefix](https://github.com/Liu567MAY/How-Agentic-Companion/blob/4bd916168d9321c717760763e16ea84c096f6aa9/travel_assistant/cache_demo.py#L29-L43) 从开头向后比较，遇到首个不同 token 就停止。用相同资料，分别把代号 A 改成 B。
 
 ![变化字段放在前后两处的差异](assets/chapter03/03-05.svg)
 
@@ -256,3 +256,42 @@ stale = attention(query, cache[:-1])
 这是本地对文本编码后的比较。服务是否真的复用还会受模型、模板、缓存粒度和保留时间影响。原教程[实验 3-4](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter03/3-4_prefix_cache)检查了服务返回的命中字段。改变代号时，资料前置组在该次实验命中 1,408 个 token，代号前置组为 0。两套数字的测量对象不同。
 
 调顺序前要检查语义。系统指令的作用范围、时间顺序和工具调用配对都必须保留。若旅客把返程时间改成 16:00，应当让最新要求送达，即便会缩短可复用的前缀。
+
+<a id="evaluate"></a>
+## 3.6 上下文设计与评价
+
+[打开本节演示](../visualizations/chapter03/demo/index.html#evaluate) · [查看本节代码](../travel_assistant/)
+
+### 3.6.1 先确认比较的是同一件事
+
+[对照演示](../visualizations/chapter03/demo/index.html#evaluate)分为「本地核对」和「教材实验」。前者检查组装器能否保住依据，后者继续检查真实任务的执行记录。
+
+[本地核对](../travel_assistant/evaluate.py#L10-L46)重复使用同一份 22 条历史、确认状态和工具定义，只改变输入限额。此处已经启用 3.4 的归档与预览，和 3.3 直接保留旧轮次的输入不同。五轮工具返回的文本相同，表中回读数按消息计算。
+
+| 可用输入 | 估算 token | 输入消息 | 确认状态 | 回读与原文一致 |
+| ---: | ---: | ---: | --- | --- |
+| 4,500 | 2,214 | 23 | 两项均在 | 5 / 5 |
+| 900 | 654 | 7 | 两项均在 | 1 / 1 |
+| 100 | 停止提交 | — | — | — |
+
+为什么第一组多出了一条消息？`TaskState.message()` 把两个字段合成一条新消息。第二组只留下最近一轮，回读一致只证明保留的那一轮能恢复，不能推出所有旧资料都能被模型找到。
+
+```python
+confirmed = json.loads(view[-2]["content"].split("\\n", 1)[1])
+report["state_matches"] = confirmed == state.values
+```
+
+当前样例的最后一轮只有一条用户任务，所以确认状态在倒数第二条。若最后一轮已经出现工具交互，这个位置就会变化。
+
+再看[上游实验 3-2](https://github.com/datawhalechina/how-agentic/tree/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter03/3-2_context_recovery)和原教程表 3-3。宽、紧两组首次请求分别估算为 20,117、9,353 个 token，消息分别是 30、11 条。两组完成修改都用了 4 次模型调用。两份方案写入了 3 公里与 16:00，但还要核查地铁换乘和景区内部步行。估算单次请求也无法代表整段任务的费用。
+
+### 3.6.2 加一条「同行者不走楼梯」
+
+沿着现有代码找四处检查点。
+
+1. 在 `user_update` 增加独立字段和明确确认入口，让来源可追溯。
+2. 连续读取几份资料后收紧预算，检查确认状态是否还在本次输入。
+3. 查看路线工具的证据是否包含电梯或无障碍入口。若缺少信息，就保留「待确认」。
+4. 回读最终行程，逐段核对上下车与进出站路径。单独写一句「避免楼梯」仍然不足以通过验收。
+
+如果模型根本没收到约束，先排查组装。如果输入中有约束却排了楼梯，再检查路线证据和判断过程。这样可以把错误定位到具体环节。

@@ -327,12 +327,14 @@ const lessons = {
   budget: budgetLesson,
   recover: recoverLesson,
   cache: cacheLesson,
+  evaluate: evaluateLesson,
 };
 const sections = {
  state:["3.2","上下文内容与任务状态",["用户确认","资料中的建议"]],
  budget:["3.3","输入预算与内容选择",["输入预算","排版与计数"]],
  recover:["3.4","上下文压缩与恢复",["正常回读","归档缺失","原文变化"]],
  cache:["3.5","缓存与计算复用",["KV 缓存","跨请求前缀"]],
+ evaluate:["3.6","上下文设计与评价",["本地核对","教材实验"]],
 };
 let lesson="",variant=0,limit=900;
 const graph=$("#graph"), initialGraph=graph.innerHTML;
