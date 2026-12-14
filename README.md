@@ -23,7 +23,7 @@
 | 2.6 工具选择与组合 | [工具发现](https://github.com/Liu567MAY/How-Agentic-Companion/blob/620147914478183d5fdcfa45c9c672562d46dae5/travel_assistant/plugins/discovery.py) | [工具可见范围](docs/chapter02.md#discovery) | [全量与按需对照](visualizations/chapter02/demo/index.html#discovery) |
 | 2.7 本章小结 · 完整执行流程 | [行动循环](https://github.com/Liu567MAY/How-Agentic-Companion/blob/22ad379482ca0b450671d953615ba240ebd707c2/travel_assistant/loop.py) | [跟踪一条工具反馈](docs/chapter02.md#overview) | [两章完整循环对照](visualizations/chapter02/demo/index.html#overview) |
 
-## 第三章 · 理解上下文
+## [第三章 · 理解上下文](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-03)
 
 | 小节 | 代码 | 导读 | 交互演示 |
 | --- | --- | --- | --- |
@@ -32,14 +32,16 @@
 | 3.3 输入预算与内容选择 | [输入估算](https://github.com/Liu567MAY/How-Agentic-Companion/blob/42e0a3ce5c50a22ce6d291167b287a8549175b19/travel_assistant/context.py) | [必选与可选](docs/chapter03.md#budget) | [拖动输入限额](visualizations/chapter03/demo/index.html#budget) |
 | 3.4 上下文压缩与恢复 | [回读练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/a001c4fcb28b58b6512504767aa26dbc88d87204/travel_assistant/practice.py) | [归档与回填](docs/chapter03.md#recover) | [回读成功与两类错误](visualizations/chapter03/demo/index.html#recover) |
 | 3.5 缓存与计算复用 | [数值对照](https://github.com/Liu567MAY/How-Agentic-Companion/blob/4bd916168d9321c717760763e16ea84c096f6aa9/travel_assistant/cache_demo.py) | [KV 与前缀](docs/chapter03.md#cache) | [对比两种复用](visualizations/chapter03/demo/index.html#cache) |
-| 3.6 上下文设计与评价 | [预算核验](travel_assistant/evaluate.py) | [成本与质量](docs/chapter03.md#evaluate) | [本地核对与教材实验](visualizations/chapter03/demo/index.html#evaluate) |
+| 3.6 上下文设计与评价 | [预算核验](https://github.com/Liu567MAY/How-Agentic-Companion/blob/87f56204fed710621b0b0b49502bdc46ab98c7d9/travel_assistant/evaluate.py) | [成本与质量](docs/chapter03.md#evaluate) | [本地核对与教材实验](visualizations/chapter03/demo/index.html#evaluate) |
+| 3.7 本章小结 | [执行入口](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/harness.py) | [跟踪确认状态](docs/chapter03.md#summary) | [完整循环与超限停止](visualizations/chapter03/demo/index.html#summary) |
 
 ## 对比章节代码
 
-从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。用下面的命令可以只看旅行助手的代码变化。
+从 [第一章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01/travel_assistant) 到 [第二章](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02/travel_assistant)，旅行助手保留了原来的行动循环，把工具登记、参数校验和执行分派拆了出来。第三章在模型调用前加入上下文组装。以下命令只对比相邻两章的旅行助手代码。
 
 ```bash
 git diff chapter-01 chapter-02 -- travel_assistant/
+git diff chapter-02 chapter-03 -- travel_assistant/
 ```
 
 ## 资料来源与改编说明

@@ -1,6 +1,6 @@
 # 第 3 章 · 理解上下文
 
-[3.1](#context) · [3.2](#state) · [3.3](#budget) · [3.4](#recover) · [3.5](#cache) · [3.6](#evaluate)
+[3.1](#context) · [3.2](#state) · [3.3](#budget) · [3.4](#recover) · [3.5](#cache) · [3.6](#evaluate) · [3.7](#summary)
 
 <a id="context"></a>
 ## 3.1 上下文与系统状态
@@ -260,13 +260,13 @@ stale = attention(query, cache[:-1])
 <a id="evaluate"></a>
 ## 3.6 上下文设计与评价
 
-[打开本节演示](../visualizations/chapter03/demo/index.html#evaluate) · [查看本节代码](../travel_assistant/)
+[打开本节演示](../visualizations/chapter03/demo/index.html#evaluate) · [查看本节代码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/87f56204fed710621b0b0b49502bdc46ab98c7d9/travel_assistant)
 
 ### 3.6.1 先确认比较的是同一件事
 
 [对照演示](../visualizations/chapter03/demo/index.html#evaluate)分为「本地核对」和「教材实验」。前者检查组装器能否保住依据，后者继续检查真实任务的执行记录。
 
-[本地核对](../travel_assistant/evaluate.py#L10-L46)重复使用同一份 22 条历史、确认状态和工具定义，只改变输入限额。此处已经启用 3.4 的归档与预览，和 3.3 直接保留旧轮次的输入不同。五轮工具返回的文本相同，表中回读数按消息计算。
+[本地核对](https://github.com/Liu567MAY/How-Agentic-Companion/blob/87f56204fed710621b0b0b49502bdc46ab98c7d9/travel_assistant/evaluate.py#L10-L46)重复使用同一份 22 条历史、确认状态和工具定义，只改变输入限额。此处已经启用 3.4 的归档与预览，和 3.3 直接保留旧轮次的输入不同。五轮工具返回的文本相同，表中回读数按消息计算。
 
 | 可用输入 | 估算 token | 输入消息 | 确认状态 | 回读与原文一致 |
 | ---: | ---: | ---: | --- | --- |
@@ -295,3 +295,28 @@ report["state_matches"] = confirmed == state.values
 4. 回读最终行程，逐段核对上下车与进出站路径。单独写一句「避免楼梯」仍然不足以通过验收。
 
 如果模型根本没收到约束，先排查组装。如果输入中有约束却排了楼梯，再检查路线证据和判断过程。这样可以把错误定位到具体环节。
+
+<a id="summary"></a>
+## 3.7 本章小结
+
+[打开本节演示](../visualizations/chapter03/demo/index.html#summary) · [查看本节代码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-03/travel_assistant/)
+
+[回放完整循环](../visualizations/chapter03/demo/index.html#summary)。从第二章熟悉的 `agent_loop` 出发，跟着「第二天 16:00 前返回」再走一圈。
+
+```python
+tools = registry.definitions()
+view, diagnostics = builder.build(current, tools)
+request = {"messages": view, "tools": tools}
+## 记录本次请求与诊断信息
+reply, usage = call_model(view, config, tools)
+```
+
+| 停在哪里 | 先问什么 | 对照位置 |
+| --- | --- | --- |
+| 用户更新 | 3 公里是否还在，16:00 是否覆盖旧时间？ | [确认入口](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/main.py#L47-L66) |
+| 组装视图 | 必选内容放得下吗？哪一轮被保留？ | [输入预算](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/context.py#L119-L137) |
+| 模型请求回读 | 归档键能否找回原文？调用编号是否配对？ | [归档检查](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/context.py#L43-L56) |
+| 下一次调用 | 刚取回的证据进了哪一份请求？ | [循环回填](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/loop.py#L5-L14) |
+| 复用与验收 | 哪些开头可以复用？执行结果有没有满足用户要求？ | [前缀比较](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/cache_demo.py#L29-L43) · [对照核验](https://github.com/Liu567MAY/How-Agentic-Companion/blob/chapter-03/travel_assistant/evaluate.py#L10-L32) |
+
+试试「预算不足」。如果请求在组装时已经停止，就不会有新的模型回答，更不能据此推断文件已更新。回到最开始的问题，判断模型知道什么，最直接的证据是这一轮真正发出的请求。
