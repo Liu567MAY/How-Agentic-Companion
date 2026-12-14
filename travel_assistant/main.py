@@ -89,12 +89,18 @@ def run_once(args, config, output, task, *, skill, discovery=False):
         while True:
             (output / "state.json").write_text(
                 json.dumps(state.values, ensure_ascii=False, indent=2), encoding="utf-8")
+            review = None
+            if args.memory:
+                from memory_review import MemoryReview
+                review = MemoryReview(config["memory_path"], config["scope"], messages[-1]["content"])
             answer = asyncio.run(run_agent(
-                messages, config, search_client, output, builder, mcp=args.mcp,
+                messages, config, search_client, output, builder, review=review, mcp=args.mcp,
                 maps=args.maps, skill=skill, discovery=discovery,
             ))
             (output / "answer.md").write_text(answer, encoding="utf-8")
             print(answer)
+            if review is not None:
+                review.ask()
             if not args.chat:
                 return True
             while True:
@@ -136,6 +142,10 @@ def main():
     parser.add_argument("--knowledge", action="store_true", help="用本地指南检索并回读")
     parser.add_argument("--knowledge-dir", type=Path)
     parser.add_argument("--retrieval", choices=["lexical", "dense", "hybrid", "rerank"], default="lexical")
+    parser.add_argument("--memory", action="store_true", help="按用户与行程读取偏好，保存前逐项确认")
+    parser.add_argument("--memory-path", type=Path, default=ROOT / "runs/memory.sqlite")
+    parser.add_argument("--user-id")
+    parser.add_argument("--task-id")
     args = parser.parse_args()
     args.knowledge = args.knowledge or args.knowledge_dir is not None or args.retrieval != "lexical"
     if not 0 <= args.reserve < args.max_tokens:
@@ -150,6 +160,11 @@ def main():
     if args.knowledge:
         config["knowledge_dir"] = args.knowledge_dir or ROOT / "cases/long_guide/knowledge"
         config["retrieval"] = {"mode": args.retrieval}
+    if args.memory:
+        if not all(s and s.strip() for s in (args.user_id, args.task_id)):
+            parser.error("请指定用户和行程 --user-id、--task-id")
+        config["memory_path"] = args.memory_path
+        config["scope"] = {"user_id": args.user_id, "task_id": args.task_id}
     output = ROOT / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     if args.compare_discovery:
         task = args.task or CHECK_TASK

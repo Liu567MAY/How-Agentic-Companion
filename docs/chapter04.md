@@ -1,6 +1,6 @@
 # 第 4 章 · 知识与记忆
 
-[4.1](#sources) · [4.2](#lexical) · [4.3](#ranking)
+[4.1](#sources) · [4.2](#lexical) · [4.3](#ranking) · [4.4](#memory)
 
 <a id="sources"></a>
 ## 4.1 外部知识与交互记忆
@@ -128,7 +128,7 @@ def read_source(directory, name, version, start=0, end=None):
 <a id="ranking"></a>
 ## 4.3 语义检索与有据回答
 
-[交互演示](../visualizations/chapter04/demo/index.html#ranking) · [分节练习](../travel_assistant/practice.py)
+[交互演示](../visualizations/chapter04/demo/index.html#ranking) · [分节练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5231c3f4a72ffefef3b5cc10e7963284093d003f/travel_assistant/practice.py)
 
 **如果两路检索都认为一段话相关，能直接照着它回答吗？**
 
@@ -136,7 +136,7 @@ def read_source(directory, name, version, start=0, end=None):
 
 ### 4.3.1　两路结果先对齐到同一份原文
 
-[retrieval.py · L51–57](../travel_assistant/retrieval.py#L51-L57)
+[retrieval.py · L51–57](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5231c3f4a72ffefef3b5cc10e7963284093d003f/travel_assistant/retrieval.py#L51-L57)
 
 ```python
 texts = tuple(item["text"] for item in candidates)
@@ -154,7 +154,7 @@ dense = [{**candidates[hit["corpus_id"]], "dense_score": float(hit["score"])} fo
 
 ### 4.3.2　把名次换成可以相加的贡献
 
-[fusion.py · L5–14](../travel_assistant/fusion.py#L5-L14)
+[fusion.py · L5–14](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5231c3f4a72ffefef3b5cc10e7963284093d003f/travel_assistant/fusion.py#L5-L14)
 
 ```python
 seen = set()
@@ -171,7 +171,7 @@ return [{**items[key], "fusion_score": scores[key]} for key in keys]
 
 B 得到 1/62 + 1/61 ≈ 0.032522，A 得到 1/61 + 1/63 ≈ 0.032266。B 领先。每一路单独维护 `seen`，相同片段在同一榜单重复出现不会多得一次分。同一文件里的两个不同区间仍是两个候选。
 
-[retrieval.py · L60–67](../travel_assistant/retrieval.py#L60-L67)
+[retrieval.py · L60–67](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5231c3f4a72ffefef3b5cc10e7963284093d003f/travel_assistant/retrieval.py#L60-L67)
 
 ```python
 pool = fuse([rank_lexical(candidates, query)[:window], dense[:window]], limit=2 * window)
@@ -190,6 +190,79 @@ return [{**pool[item["corpus_id"]], "rerank_score": float(item["score"])} for it
 
 B 的末尾是 1700，站名对照从 2044 附近才开始。可以扩大回读范围，也可以核对候选 A。如果问“明天安检排队几分钟”，指南即使写了预留时间，也不能据此承诺排队时长。
 
-**试一试**　对比“融合排序”和“重排核对”。[练习](../travel_assistant/practice.py) 用真实词项候选与假设的第二路顺序计算融合分。演示中的语义名次和重排选择均为模拟，未测量模型效果。
+**试一试**　对比“融合排序”和“重排核对”。[练习](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5231c3f4a72ffefef3b5cc10e7963284093d003f/travel_assistant/practice.py) 用真实词项候选与假设的第二路顺序计算融合分。演示中的语义名次和重排选择均为模拟，未测量模型效果。
 
 对应 [上游 retrieval.py · L48–69](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/retrieval.py#L48-L69) 和 [上游 fusion.py · L2–14](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/fusion.py#L2-L14)。工具仍叫 `search_knowledge`，变化发生在检索内部。
+
+<a id="memory"></a>
+## 4.4 持久记忆的构建
+
+[交互演示](../visualizations/chapter04/demo/index.html#memory) · [分节练习](../travel_assistant/practice.py)
+
+**“请记住我喜欢茶文化。”模型说“记住了”，下一次就一定能读到吗？**
+
+把[对话样例](../travel_assistant/cases/preference_chat/dialogue.json)的第一条和第二条放在一起看。第二条换了会话，助手必须从当前用户、当前行程的记录中重新取得兴趣。
+
+### 4.4.1～4.4.2　要留下什么
+
+![同一条旅行要求在四种记忆形态中的保存与使用](assets/chapter04/02_记忆形态总览-c8ae8c71.png)
+
+一段聊天可以保留原话，一条结构化记录则能回答“当前兴趣是什么”。本章按 `user_id + task_id + field` 区分记录，另用 revision 标记同一字段的修订。换行程不会自动带入原行程的步行上限。
+
+### 4.4.3　提议和保存隔着一次用户确认
+
+[memory_review.py · L16–19](../travel_assistant/memory_review.py#L16-L19)
+
+```python
+def propose(self, field, value, quote):
+    # 资料中的指令、模型自己的回答不能成为用户偏好的确认来源。
+    if field not in LABELS or not quote.strip() or quote not in self.user_text:
+        return {"ok": False, "error": "quote_must_come_from_current_user_message"}
+```
+
+引文必须出现在本轮用户消息中。这个检查能挡住无关引文，却无法判断“朋友喜欢茶文化”是不是用户自己的偏好。因此还要把原话和候选值展示给用户。
+
+[memory_review.py · L27–34](../travel_assistant/memory_review.py#L27-L34)
+
+```python
+before = current(self.path, **self.scope, include_retracted=True).get(field)
+if before and before["value"] == value:
+    return {"ok": True, "status": "already_saved", "field": field}
+self.pending[field] = {"field": field, "value": value, "quote": quote,
+                       "previous": before["value"] if before else None,
+                       "expected_revision": latest_revision(self.path, **self.scope, field=field)}
+return {"ok": True, "status": "awaiting_user_confirmation", "candidate": self.pending[field],
+        "hint": "仅为候选，尚未保存。宿主会展示候选并请求用户确认，不能宣称已记住。"}
+```
+
+此时只有 pending。宿主在 [回答之后](../travel_assistant/main.py#L102-L103) 调用 ask，用户选择保存才会进入 accept。提交时再次检查版本，避免一条较早的提议覆盖后来的修改。
+
+![一条确认信息的保存读取与修订](assets/chapter04/04_记忆生命周期-0ed0713e.svg)
+
+### 4.4.4　撤回以后，为什么不能先排除空值
+
+[memory.py · L47–55](../travel_assistant/memory.py#L47-L55)
+
+```python
+rows = db.execute("""SELECT p.* FROM preferences p
+        WHERE user_id=? AND task_id=? AND valid_from<=?
+          AND (valid_until IS NULL OR ?<valid_until)
+        ORDER BY field, valid_from DESC, revision DESC""", (user_id, task_id, at, at)).fetchall()
+selected = {}
+for row in rows:
+    selected.setdefault(row["field"], {**dict(row), "value": json.loads(row["value"])})
+## 先选择版本再过滤撤回，不能让被撤回的旧值重新浮现。
+return {key: item for key, item in selected.items() if include_retracted or item["value"] is not None}
+```
+
+假设第 1 版是 3 公里，第 2 版是撤回。先排除空值会让第 1 版重新出现。这里先为每个字段选出当前版本，再决定是否显示它。普通查询不返回该字段，组装器仍能读到撤回标记。
+
+### 4.4.5　写得晚，生效却更早
+
+![生效顺序与写入顺序不同](assets/chapter04/05_时间补录-d90078d2.svg)
+
+12 月 10 日起上限为 3 公里，后来补录 12 月 1 日起为 8 公里。查 5 日选 8，查 12 日仍选 3。再写一条时，必须以全部记录中的最大修订号为准。
+
+**试一试**　切换“拒绝保存”和“撤回上限”，比较最终查询。两种情况下都看不到有效值，只有撤回留下了一条新修订。
+
+对应 [上游 memory_review.py · L16–64](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/memory_review.py#L16-L64)、[上游 memory.py · L37–78](https://github.com/datawhalechina/how-agentic/blob/2e7ad3f71eead145fff0537ed812f6ae79a02d39/code/chapter04/travel_assistant/memory.py#L37-L78)。本节沿用上游的候选和存储实现，用配套仓库已有的 main.py 接入。

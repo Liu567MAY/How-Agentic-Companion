@@ -28,6 +28,20 @@ def main():
     for item in fuse([hits, example]):
         print(item["name"], item["start"], round(item["fusion_score"], 6))
 
+    from memory import current, confirm
+    from memory_review import MemoryReview
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "preferences.sqlite"
+        scope = {"user_id": "u1", "task_id": "hangzhou"}
+        review = MemoryReview(path, scope, "请记住我喜欢茶文化")
+        review.propose("travel_interests", ["茶文化"], "喜欢茶文化")
+        assert not current(path, **scope)
+        review.accept("travel_interests")  # 模拟用户选择保存
+        print(current(path, **scope))
+        confirm(path, **scope, field="travel_interests", value=["历史建筑"],
+                source="这次兴趣改为历史建筑", expected_revision=1)
+        print(current(path, **scope))
+
 
 if __name__ == "__main__":
     main()

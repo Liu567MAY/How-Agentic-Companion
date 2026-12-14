@@ -41,7 +41,8 @@
 | --- | --- | --- | --- |
 | 4.1 外部知识与交互记忆 | [指南读取](https://github.com/Liu567MAY/How-Agentic-Companion/blob/17abf10699732f72fa358b03ad67584cac2206f4/travel_assistant/knowledge.py) | [信息来源](docs/chapter04.md#sources) | [切换会话](visualizations/chapter04/demo/index.html#sources) |
 | 4.2 资料组织与基础检索 | [词项检索](https://github.com/Liu567MAY/How-Agentic-Companion/blob/38f5535272de456f9dc7bf4f548dc917cae286f4/travel_assistant/knowledge.py) | [切分与回读](docs/chapter04.md#lexical) | [定位地铁站名](visualizations/chapter04/demo/index.html#lexical) |
-| 4.3 语义检索与有据回答 | [候选融合](travel_assistant/fusion.py) | [融合与重排](docs/chapter04.md#ranking) | [对照两路名次](visualizations/chapter04/demo/index.html#ranking) |
+| 4.3 语义检索与有据回答 | [候选融合](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5231c3f4a72ffefef3b5cc10e7963284093d003f/travel_assistant/fusion.py) | [融合与重排](docs/chapter04.md#ranking) | [对照两路名次](visualizations/chapter04/demo/index.html#ranking) |
+| 4.4 持久记忆的构建 | [偏好存储](travel_assistant/memory.py) | [确认与撤回](docs/chapter04.md#memory) | [追踪修订和生效时间](visualizations/chapter04/demo/index.html#memory) |
 
 ## 对比章节代码
 
