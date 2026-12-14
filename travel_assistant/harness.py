@@ -1,4 +1,4 @@
-"""第三章：在第二章的执行入口接入状态、预算与归档。"""
+"""第四章：沿用行动循环，在工具登记和输入组装处接入新来源。"""
 import asyncio
 import json
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -30,12 +30,27 @@ def create_registry(search_client, output, *, maps=False):
 
 
 @asynccontextmanager
-async def assemble(search_client, output, *, mcp=False, maps=False, skill=False, discovery=False):
+async def assemble(search_client, output, *, config=None, review=None, mcp=False, maps=False, skill=False, discovery=False):
     registry = create_registry(search_client, output, maps=maps)
+    config = config or {}
     hint = ""
     if skill:
         from plugins.skill import register_skill
         hint = register_skill(registry)
+    if "knowledge_dir" in config:
+        from knowledge import register_knowledge
+        from retrieval import make_ranker
+        ranker = make_ranker(config.get("retrieval", {}))
+        register_knowledge(registry, config["knowledge_dir"], ranker=ranker)
+        hint += "\n先用 search_knowledge 定位，再用 read_source 核对条件。引用文件名、版本和字符区间。只根据实际回读内容回答，不能把指南快照当作实时信息。"
+    if "memory_path" in config:
+        from memory import register_memory
+        register_memory(registry, config["memory_path"], **config["scope"])
+        if review is not None:
+            review.register(registry)
+        hint += "\n按本行程的确认记录回答，本轮明确要求优先。只为用户明确要求长期保存的偏好提出候选。用户确认前不得宣称已保存。"
+    if "knowledge_dir" in config:
+        hint += "\n遇到 source_changed 请重新检索并回读，不能继续引用旧版本。"
 
     async with AsyncExitStack() as stack:
         if mcp:
@@ -53,9 +68,19 @@ async def assemble(search_client, output, *, mcp=False, maps=False, skill=False,
         yield registry, hint
 
 
-async def run_agent(messages, config, search_client, output, builder, *, mcp=False, maps=False, skill=False, discovery=False):
+def build_input(builder, messages, tools, config):
+    if "knowledge_dir" in config:
+        from knowledge import refresh_evidence
+        messages = refresh_evidence(messages, config["knowledge_dir"])
+    if "memory_path" in config:
+        from memory import build_with_memory
+        return build_with_memory(builder, messages, tools, config["memory_path"], **config["scope"])
+    return builder.build(messages, tools)
+
+
+async def run_agent(messages, config, search_client, output, builder, *, review=None, mcp=False, maps=False, skill=False, discovery=False):
     async with assemble(
-        search_client, output, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
+        search_client, output, config=config, review=review, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
     ) as (registry, hint):
         builder.archive.register(registry)
         if hint and len(messages) == 2:
@@ -63,7 +88,7 @@ async def run_agent(messages, config, search_client, output, builder, *, mcp=Fal
 
         def model(current):
             tools = registry.definitions()
-            view, diagnostics = builder.build(current, tools)
+            view, diagnostics = build_input(builder, current, tools, config)
             request = {"messages": view, "tools": tools}
             with (output / "requests.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(request, ensure_ascii=False) + "\n")

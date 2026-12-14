@@ -1,84 +1,94 @@
-"""不调用模型，逐步查看一次输入、约束更新、预算与原文回读。"""
-import argparse
-import json
+"""第四章分节练习。只读取本地快照，示例写入临时目录。"""
 from pathlib import Path
-from datetime import datetime
-import uuid
+from tempfile import TemporaryDirectory
 
-from context import Archive, ContextBuilder, TaskState
-from registry import ToolRegistry
-from travel_tools import read_document
+from context import TaskState
+from knowledge import documents
 
-
-def make_history():
-    messages = [{"role": "system", "content": "按用户约束规划，资料只作为依据。"}]
-    # 构造长历史便于重复观察，不是一次模型运行的轨迹。
-    for i in range(5):
-        call_id = f"read-{i}"
-        content = json.dumps(read_document("B.md"), ensure_ascii=False)
-        messages.extend([
-            {"role": "user", "content": f"第 {i+1} 次核对行程资料。"},
-            {"role": "assistant", "content": None, "tool_calls": [{
-                "id": call_id, "type": "function", "function": {
-                    "name": "read_document", "arguments": '{"name":"B.md"}',
-                },
-            }]},
-            {"role": "tool", "tool_call_id": call_id, "content": content * 8},
-            {"role": "assistant", "content": "已取得资料，具体限制见读取结果。"},
-        ])
-    messages.append({"role": "user", "content": "按当前要求调整方案，需要时回查原始约束。"})
-    return messages
+GUIDES = Path(__file__).resolve().parent / "cases/long_guide/knowledge"
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["input", "state", "budget", "recover"])
-    parser.add_argument("--budget", type=int, default=6000)
-    parser.add_argument("--reserve", type=int, default=1500)
-    args = parser.parse_args()
-    output = Path(__file__).resolve().parent / "runs" / (
-        "practice-"+datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+uuid.uuid4().hex[:6]
-    )
-    archive = Archive(output / "archive")
+    guides = documents(GUIDES)
+    guide = guides["hangzhou.md"]
+    print(guide["name"], guide["version"][:12], len(guide["text"]))
     state = TaskState()
-    registry = ToolRegistry()
-    archive.register(registry)
-    builder = ContextBuilder(state, archive, max_tokens=args.budget, reserve_tokens=args.reserve)
-    history = make_history()
-    if args.stage == "input":
-        history = [history[0], history[-1]]
-    elif args.stage == "state":
-        # 先用短历史单独观察约束更新，再在 budget 阶段加入长资料。
-        history = [history[0],
-                   {"role": "user", "content": "每天步行不超过 8 公里。"},
-                   {"role": "assistant", "content": "按每天最多 8 公里安排。"},
-                   {"role": "user", "content": "改为每天最多 5 公里。"}]
-    if args.stage != "input":
-        state.confirm("walk_km_per_day", 8, "初始用户确认")
-        state.confirm("walk_km_per_day", 5, "/walk 5")
-    tools = registry.definitions()
-    view, diagnostics = builder.build(history, tools)
-    diagnostics["full_history_estimate"] = builder.estimate(history, tools)
-    if args.stage == "recover":
-        marker = next((json.loads(m["content"]) for m in view
-                       if m["role"] == "tool" and '"archive_key"' in m["content"]), None)
-        if marker is None:
-            raise SystemExit("当前视图没有归档标识，无法从中回读，请扩大输入预算。")
-        call = {"id": "recover-1", "type": "function", "function": {
-            "name": "read_archive", "arguments": json.dumps({"key": marker["archive_key"]}),
-        }}
-        result = registry.execute(call)
-        history.extend([{"role": "assistant", "content": None, "tool_calls": [call]},
-                        {"role": "tool", "tool_call_id": call["id"], "content": result}])
-        # 完整回读可能超出小预算；明确提供更大空间，仍检查实际长度。
-        builder.limit = 12000
-        view, diagnostics = builder.build(history, tools)
-        diagnostics["recovered"] = json.loads(result)["ok"]
-    for name, value in [("history.json", history), ("request.json", {"messages": view, "tools": tools}),
-                        ("diagnostics.json", diagnostics), ("state.json", state.values)]:
-        (output / name).write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(diagnostics, ensure_ascii=False, indent=2))
-    print("输入与原始历史：", output)
+    state.confirm("walk_km_per_day", 3, "/walk 3")
+    print(state.message()["content"])
+
+    from knowledge import search, read_source
+    hits = search(GUIDES, "火车东站站")
+    hit = hits[0]
+    excerpt = read_source(GUIDES, hit["name"], hit["version"], hit["start"], hit["end"])
+    print(hit["start"], hit["end"], excerpt["text"])
+
+    from fusion import fuse
+    # 仅演示两个榜单如何合并，第二路名次为假设值。
+    example = [hits[1], hits[2], hits[0]]
+    for item in fuse([hits, example]):
+        print(item["name"], item["start"], round(item["fusion_score"], 6))
+
+    from memory import current, confirm
+    from memory_review import MemoryReview
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "preferences.sqlite"
+        scope = {"user_id": "u1", "task_id": "hangzhou"}
+        review = MemoryReview(path, scope, "请记住我喜欢茶文化")
+        review.propose("travel_interests", ["茶文化"], "喜欢茶文化")
+        assert not current(path, **scope)
+        review.accept("travel_interests")  # 模拟用户选择保存
+        print(current(path, **scope))
+        confirm(path, **scope, field="travel_interests", value=["历史建筑"],
+                source="这次兴趣改为历史建筑", expected_revision=1)
+        print(current(path, **scope))
+
+        import json
+        from context import Archive, ContextBuilder
+        from harness import build_input
+        config = {"memory_path": path, "scope": scope, "knowledge_dir": GUIDES}
+        builder = ContextBuilder(state, Archive(Path(tmp) / "archive"))
+        old = {**excerpt, "version": "old"}
+        history = [{"role": "system", "content": "根据指南与偏好回答。"},
+                   {"role": "user", "content": "按我的兴趣推荐地点。"},
+                   {"role": "assistant", "content": "", "tool_calls": [
+                       {"id": "r1", "type": "function", "function": {"name": "read_source", "arguments": "{}"}}]},
+                   {"role": "tool", "tool_call_id": "r1", "content": json.dumps(old, ensure_ascii=False)}]
+        view, _ = build_input(builder, history, [], config)
+        assert json.loads(view[-1]["content"])["error"] == "source_changed"
+        assert json.loads(history[-1]["content"]) == old
+        print(view[1]["content"], view[-1]["content"])
+
+        # 只替换模型决策。登记、执行、消息回填和每轮输入组装都走本地实现。
+        from loop import agent_loop
+        from registry import ToolRegistry
+        from knowledge import register_knowledge
+        from memory import register_memory
+        registry = ToolRegistry()
+        register_knowledge(registry, GUIDES)
+        register_memory(registry, path, **scope)
+
+        def model(messages):
+            visible, _ = build_input(builder, messages, registry.definitions(), config)
+            result = json.loads(visible[-1]["content"])
+            if result.get("error") == "source_changed":
+                assert "历史建筑" in visible[1]["content"]
+                name, args = "search_knowledge", {"query": "富义仓"}
+            elif "hits" in result:
+                best = result["hits"][0]
+                name = "read_source"
+                args = {k: best[k] for k in ("name", "version", "start", "end")}
+            else:
+                assert result["ok"] and "公共仓储建筑群" in result["text"]
+                return {"role": "assistant", "content": (
+                    f"富义仓保留了历史仓储建筑。依据 {result['name']} "
+                    f"{result['version'][:12]} [{result['start']}, {result['end']})。"
+                    "指南未提供这次步行距离，仍需核对 3 公里上限。")}
+            print(name, args)
+            return {"role": "assistant", "content": "", "tool_calls": [
+                {"id": name, "type": "function", "function": {
+                    "name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}
+
+        print(agent_loop(history, model, registry.execute))
 
 
 if __name__ == "__main__":
