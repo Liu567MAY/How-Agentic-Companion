@@ -29,7 +29,8 @@
 | --- | --- | --- | --- |
 | 3.1 上下文与系统状态 | [输入组装器](https://github.com/Liu567MAY/How-Agentic-Companion/blob/77f72658995efbd015c1a594d053e8625f70b508/travel_assistant/context.py) | [消息与输入](docs/chapter03.md#context) | [工具结果何时可见](visualizations/chapter03/demo/index.html#context) |
 | 3.2 上下文内容与任务状态 | [确认入口](https://github.com/Liu567MAY/How-Agentic-Companion/blob/5a38f100954f1b7a57ab5093ff1d094c6aa5e93f/travel_assistant/main.py) | [要求与证据](docs/chapter03.md#state) | [用户确认与工具返回](visualizations/chapter03/demo/index.html#state) |
-| 3.3 输入预算与内容选择 | [输入估算](travel_assistant/context.py) | [必选与可选](docs/chapter03.md#budget) | [拖动输入限额](visualizations/chapter03/demo/index.html#budget) |
+| 3.3 输入预算与内容选择 | [输入估算](https://github.com/Liu567MAY/How-Agentic-Companion/blob/42e0a3ce5c50a22ce6d291167b287a8549175b19/travel_assistant/context.py) | [必选与可选](docs/chapter03.md#budget) | [拖动输入限额](visualizations/chapter03/demo/index.html#budget) |
+| 3.4 上下文压缩与恢复 | [回读练习](travel_assistant/practice.py) | [归档与回填](docs/chapter03.md#recover) | [回读成功与两类错误](visualizations/chapter03/demo/index.html#recover) |
 
 ## 对比章节代码
 

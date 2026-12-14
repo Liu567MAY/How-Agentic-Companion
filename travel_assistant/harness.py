@@ -1,4 +1,4 @@
-"""第三章：将当前要求放在本轮任务之前。"""
+"""第三章：在第二章的执行入口接入状态、预算与归档。"""
 import asyncio
 import json
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -57,6 +57,7 @@ async def run_agent(messages, config, search_client, output, builder, *, mcp=Fal
     async with assemble(
         search_client, output, mcp=mcp, maps=maps, skill=skill, discovery=discovery,
     ) as (registry, hint):
+        builder.archive.register(registry)
         if hint and len(messages) == 2:
             messages[0]["content"] += "\n" + hint
 

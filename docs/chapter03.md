@@ -1,6 +1,6 @@
 # 第 3 章 · 理解上下文
 
-[3.1](#context) · [3.2](#state) · [3.3](#budget)
+[3.1](#context) · [3.2](#state) · [3.3](#budget) · [3.4](#recover)
 
 <a id="context"></a>
 ## 3.1 上下文与系统状态
@@ -123,7 +123,7 @@ current = state + turns[-1]
 <a id="budget"></a>
 ## 3.3 输入预算与内容选择
 
-[打开本节演示](../visualizations/chapter03/demo/index.html#budget) · [查看本节代码](../travel_assistant/)
+[打开本节演示](../visualizations/chapter03/demo/index.html#budget) · [查看本节代码](https://github.com/Liu567MAY/How-Agentic-Companion/tree/42e0a3ce5c50a22ce6d291167b287a8549175b19/travel_assistant)
 
 > 给助手多留一条旧消息，为什么有时候要多留四条？
 
@@ -133,7 +133,7 @@ current = state + turns[-1]
 
 ![消息展开为序列](assets/chapter03/03-02.png)
 
-结构化消息还要经过模板展开。图中的角色与结束标记用于说明额外开销。本章 [estimate](../travel_assistant/context.py#L70-L73) 使用统一的参考口径，连工具定义一起计入估算。
+结构化消息还要经过模板展开。图中的角色与结束标记用于说明额外开销。本章 [estimate](https://github.com/Liu567MAY/How-Agentic-Companion/blob/42e0a3ce5c50a22ce6d291167b287a8549175b19/travel_assistant/context.py#L70-L73) 使用统一的参考口径，连工具定义一起计入估算。
 
 ```python
 text = json.dumps({"messages": messages, "tools": tools}, ensure_ascii=False)
@@ -152,7 +152,7 @@ self.limit = max_tokens - reserve_tokens
 
 ### 3.3.3～3.3.4 哪一轮能留下来
 
-打开[组装器](../travel_assistant/context.py#L75-L93)。必选部分先单独试算，超过限额就抛出 `ContextBudgetExceeded`。通过之后再考虑旧轮次。
+打开[组装器](https://github.com/Liu567MAY/How-Agentic-Companion/blob/42e0a3ce5c50a22ce6d291167b287a8549175b19/travel_assistant/context.py#L75-L93)。必选部分先单独试算，超过限额就抛出 `ContextBudgetExceeded`。通过之后再考虑旧轮次。
 
 ```python
 for turn in reversed(turns[:-1]):
@@ -165,7 +165,7 @@ for turn in reversed(turns[:-1]):
 
 从近往远尝试，选中后往前插，所以最后发出时仍按时间顺序排列。遇到放不下的整轮就停，未继续挑选更早的短消息。
 
-[拖动预算滑块](../visualizations/chapter03/demo/index.html#budget)。这里用 [make_history](../travel_assistant/practice.py#L9-L26) 构造五轮相同长度的资料核对，在 [sample](../travel_assistant/practice.py) 中加入两项确认要求。只登记 read_document，本节按原样保留完整轮次。悬在边界上的几次变化最容易看懂。
+[拖动预算滑块](../visualizations/chapter03/demo/index.html#budget)。这里用 [make_history](https://github.com/Liu567MAY/How-Agentic-Companion/blob/42e0a3ce5c50a22ce6d291167b287a8549175b19/travel_assistant/practice.py#L9-L26) 构造五轮相同长度的资料核对，在 [sample](https://github.com/Liu567MAY/How-Agentic-Companion/blob/42e0a3ce5c50a22ce6d291167b287a8549175b19/travel_assistant/practice.py) 中加入两项确认要求。只登记 read_document，本节按原样保留完整轮次。悬在边界上的几次变化最容易看懂。
 
 | 输入限额 | 发生的变化 |
 | ---: | --- |
@@ -176,3 +176,41 @@ for turn in reversed(turns[:-1]):
 | 2,326 | 五轮均保留，加上状态消息，共 23 条 |
 
 每轮四条分别是用户、带工具调用的助手、工具结果、助手回复。单独留下工具结果会丢失来由。这些阈值只属于这份构造样例，换一份正文或多开放一个工具，就要重新估算。
+
+<a id="recover"></a>
+## 3.4 上下文压缩与恢复
+
+[打开本节演示](../visualizations/chapter03/demo/index.html#recover) · [查看本节代码](../travel_assistant/)
+
+> 只保留前 200 个字符，后面的返程依据还找得回来吗？
+
+### 3.4.1 先保住原文
+
+从这一节开始，练习才把文件内容重复八次，加入归档工具并压缩旧轮，预算数字会随之改变。
+
+在[归档演示](../visualizations/chapter03/demo/index.html#recover)里，程序把 B.md 的读取结果重复八次，得到 2,328 个字符。点到第二步，观察同一条结果出现的三个位置。
+
+![输入更新与归档回读](assets/chapter03/03-03.svg)
+
+1. 完整历史中保留原始工具结果。
+2. [compact](../travel_assistant/context.py#L107-L117) 在旧轮次的深拷贝中处理超过 500 字符的工具正文。它保留前 200 个字符和回读标识。截取预览并不会提炼含义。
+3. [Archive.save](../travel_assistant/context.py#L36-L41) 用原文的 SHA-256 作为键，保存原文。相同内容可以共用同一份归档。
+
+### 3.4.2 两个编号各管什么
+
+```python
+call = {"id": "recover-1", "type": "function", "function": {
+    "name": "read_archive", "arguments": json.dumps({"key": marker["archive_key"]}),
+}}
+result = registry.execute(call)
+```
+
+[这次回读](../travel_assistant/practice.py#L62-L76)有两个不同的标识。`archive_key` 说明取哪份内容，`recover-1` 用来配对这次新调用和它的结果。即使两次取的是同一份原文，调用仍然可以有不同的编号。
+
+在演示里切换「归档缺失」和「原文变化」。前者找不到文件，后者读到的内容与键不匹配。两个分支都返回错误。若原文已无法核验，就应明确缺少什么信息。若整轮已被淘汰，当前输入也可能没有回读键，此时还需要从现有行程或原始资料重新取证。
+
+### 3.4.3 接回行动循环
+
+[main.py](../travel_assistant/main.py#L79-L109) 在继续对话时保留同一份状态、历史和输出目录。[harness.py](../travel_assistant/harness.py#L56-L76) 把回读注册为工具，每次模型调用都重新组装。拿到的完整原文现在属于当前轮，可能再次触及预算。练习实例把限额提高到 12,000 后重新检查；正常助手没有自动放宽预算的逻辑。
+
+模拟一次连续修改。先要求「每天最多走 3 公里」，再确认「第二天 16:00 前返回」。旧行程仍然写着 17:00，应该以谁为准？先核对最新确认，再读旧文件取得版本，修改后按版本保存，最后回读。旧文件能告诉我们原来写了什么，当前确认决定这次要改成什么。

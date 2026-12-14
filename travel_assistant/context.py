@@ -1,8 +1,12 @@
 """从完整历史生成一次输入；保留当前轮、有效约束和完整工具交互。"""
 import copy
+import hashlib
 import json
+from pathlib import Path
 
 import tiktoken
+
+from registry import object_schema, TEXT
 
 
 class ContextBudgetExceeded(ValueError):
@@ -22,6 +26,34 @@ class TaskState:
             "以下是用户已明确确认的当前约束，同一字段以此替代较早要求；"
             "未列出的要求仍按原任务。\n" + json.dumps(self.values, ensure_ascii=False)
         )}
+
+
+class Archive:
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+
+    def save(self, content):
+        key = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        path = self.directory / (key + ".txt")
+        if not path.exists():
+            path.write_text(content, encoding="utf-8")
+        return key
+
+    def read(self, key):
+        if len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
+            raise ValueError("无效的归档标识")
+        path = self.directory / (key + ".txt")
+        if not path.is_file():
+            return {"ok": False, "error": "archive_not_found", "key": key}
+        content = path.read_text(encoding="utf-8")
+        if hashlib.sha256(content.encode("utf-8")).hexdigest() != key:
+            return {"ok": False, "error": "archive_changed", "key": key}
+        return {"ok": True, "key": key, "text": content}
+
+    def register(self, registry):
+        registry.add("read_archive", "按归档标识回读先前工具返回的完整内容。",
+                     object_schema(key=TEXT), self.read)
 
 
 def split_turns(messages):
@@ -60,10 +92,10 @@ def split_turns(messages):
 
 
 class ContextBuilder:
-    def __init__(self, state, max_tokens=12000, reserve_tokens=3000):
+    def __init__(self, state, archive, max_tokens=12000, reserve_tokens=3000):
         if not 0 <= reserve_tokens < max_tokens:
             raise ValueError("预留量必须小于总预算")
-        self.state = state
+        self.state, self.archive = state, archive
         self.limit = max_tokens - reserve_tokens
         self.encoding = tiktoken.get_encoding("cl100k_base")
 
@@ -71,6 +103,18 @@ class ContextBuilder:
         # 统一参考口径，包含工具定义；不是远端模型的精确 token 数。
         text = json.dumps({"messages": messages, "tools": tools}, ensure_ascii=False)
         return len(self.encoding.encode(text, disallowed_special=()))
+
+    def compact(self, turn):
+        result = copy.deepcopy(turn)
+        for message in result:
+            content = message.get("content")
+            if message["role"] == "tool" and isinstance(content, str) and len(content) > 500:
+                key = self.archive.save(content)
+                message["content"] = json.dumps({
+                    "archived": True, "preview": content[:200],
+                    "archive_key": key, "read_with": "read_archive",
+                }, ensure_ascii=False)
+        return result
 
     def build(self, messages, tools):
         system, turns = split_turns(messages)
@@ -82,7 +126,7 @@ class ContextBuilder:
             raise ContextBudgetExceeded("当前任务、约束与新结果已超预算，停止提交。")
         selected = []
         for turn in reversed(turns[:-1]):
-            candidate = turn
+            candidate = self.compact(turn)
             trial = system + candidate + selected + state + turns[-1]
             if self.estimate(trial, tools) > self.limit:
                 break

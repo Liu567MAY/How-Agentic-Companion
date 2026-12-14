@@ -9,7 +9,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from context import ContextBuilder, TaskState
+from context import Archive, ContextBuilder, TaskState
 from harness import run_agent
 
 ROOT = Path(__file__).resolve().parent
@@ -81,7 +81,7 @@ def run_once(args, config, output, task, *, skill, discovery=False):
     output.mkdir(parents=True)
     print("本次输出目录：", output)
     state = TaskState()
-    builder = ContextBuilder(state,
+    builder = ContextBuilder(state, Archive(output / "archive"),
                              max_tokens=args.max_tokens, reserve_tokens=args.reserve)
     try:
         while True:
