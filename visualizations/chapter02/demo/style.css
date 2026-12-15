@@ -1,0 +1,260 @@
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#c7cfd8 transparent}
+:root{--border:#d0d7de;--dim:#59636e;--green:#1a7f37;--bg:#f6f8fa;--red:#cf222e;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;color:#1f2328}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;min-height:690px}
+code,samp,pre{font:13px/1.65 Consolas,"Microsoft YaHei",monospace}
+a{color:#0969da;text-decoration:none}a:hover{text-decoration:underline}
+header,h3,.controls,.tab,.scenarios{display:flex;align-items:center;gap:9px}
+header,h3,#trace{background:var(--bg);border-bottom:1px solid var(--border)}
+header{padding:0 20px;height:53px;flex:none}
+.logo{background:#1f2328;color:white;border-radius:50%;width:24px;text-align:center;line-height:24px}
+header span,.crumb,small,h3 span,#count,.future{color:var(--dim);font-weight:400}
+.crumb{margin-left:24px;font-size:13px}
+header small,#count,.tab code,h3 :last-child{margin-left:auto}
+header small{color:var(--green)}
+main{display:grid;--left:var(--timeline-size,clamp(200px,16%,290px));--default-right:36%;--right:var(--source-size,36%);grid-template-columns:var(--left) minmax(0,1fr) var(--right);min-height:0;flex:1}
+aside,.runtime,.source{min-width:0;display:flex;flex-direction:column;overflow:auto}
+aside,.runtime{border-right:1px solid var(--border)}
+h3{height:41px;flex:none;font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin:0;padding:0 16px}
+nav{margin:26px 0 22px 28px;padding:0 14px 0 23px;border-left:1px solid var(--border)}
+.chapter{position:relative;display:block;font-weight:600;color:inherit;margin-bottom:26px;font-size:15px}
+.chapter small,.stage small,.stage strong{display:block;margin-top:4px}
+i{position:absolute;background:white;left:-36px;top:-1px;font:13px/23px Consolas;text-align:center;border:1px solid var(--border);width:25px;border-radius:50%}
+.current i,.stage,.scenarios [aria-pressed=true]{background:#dafbe1;color:#116329;border-color:#2da44e}
+.current{margin-bottom:13px}
+.stage{margin-left:-10px;padding:10px;border-radius:6px;font-size:12px}
+.stage strong{font-size:14px}.stage small{font-size:11px;color:#27643a}
+.future{font-size:12px;margin-top:24px}
+nav p{font-size:13px;color:var(--dim)}
+.guide{margin:0 18px;border-top:1px solid var(--border);padding:15px 0;font-size:13px}
+button{font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--border);background:var(--bg);border-radius:6px;padding:6px 12px;color:inherit}
+button:hover:enabled{border-color:#74828f;background:#eaeef2}
+button:disabled{opacity:.45;cursor:default}
+#play{background:var(--green);color:white;border-color:#176e30;min-width:96px}
+#play:hover{background:#116329}
+.scenarios{justify-content:center;padding:15px 8px 0;gap:0}
+.scenarios button{border-radius:0;padding:6px 18px;background:white}
+.scenarios button:first-child{border-radius:6px 0 0 6px}
+.scenarios button:last-child{border-radius:0 6px 6px 0}
+.scenarios [aria-pressed=true]{background:#dafbe1;font-weight:600;z-index:1}
+.canvas{flex:1;grid-template-rows:minmax(0,1fr);min-height:275px;display:grid;place-items:center;background:radial-gradient(#dfe5ec .8px,transparent 1px) center/17px 17px;margin:10px 0 0}
+svg{width:98%;height:100%;max-width:850px;max-height:510px;min-height:0;overflow:visible}
+svg text{font-size:14px;text-anchor:middle;fill:#24292f;font-weight:600}
+svg .hint{font:12px Consolas,"Microsoft YaHei",monospace;fill:var(--dim)}
+.node rect,.node polygon{fill:white;stroke:#9daaba;stroke-width:1.25}
+.node.done rect,.node.done polygon{stroke:#2da44e;fill:#f0fff4}
+.node.active rect,.node.active polygon{stroke:var(--green);stroke-width:2;fill:#dafbe1}
+.node.active text{fill:#116329}
+.node.bad rect{stroke:var(--red);fill:#ffebe9;stroke-width:2}
+.node.bad text{fill:#a40e26}
+.node.skip{opacity:.45}
+.edge{fill:none;stroke:#99a6b4;stroke-width:1.5;marker-end:url(#arrow)}
+.edge.used{stroke:var(--green);marker-end:url(#ok)}
+.edge.error{stroke:var(--red);marker-end:url(#fail)}
+.edge.live{stroke-width:2.4;stroke-dasharray:6 4;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-20}}
+.opening{animation:open .35s ease-out;transform-origin:155px 172px}
+@keyframes open{from{opacity:0;transform:scale(.75)}}
+article{border-top:1px solid var(--border);padding:16px 22px 14px}
+.meter{height:3px;background:#eaeef2;margin:15px 0}
+.meter div{background:#2da44e;height:100%;transition:width .25s}
+h2{margin:0 0 5px;font-size:18px}
+#note{color:#424a53;min-height:43px}
+.watch{display:flex;gap:14px;background:var(--bg);border:1px solid #d8dee4;border-radius:6px;padding:10px 12px;margin:10px 0}
+#variable{color:#8250df}#value{overflow-wrap:anywhere;color:#0550ae}
+.bad #title,.bad #value{color:var(--red)}
+summary{cursor:pointer;color:var(--dim);font-size:12px;font-weight:600}
+#records,#log{font:12px/1.85 Consolas,"Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#records{padding-top:9px}
+#compare{font-size:12px;padding:3px 9px;background:white;letter-spacing:0}
+.tab{border-bottom:1px solid var(--border);padding:0 15px;height:42px;flex:none}
+.tab b{color:#0969da;font:12px Consolas}
+.tab span{line-height:40px;border-bottom:2px solid var(--green)}
+.tab code{color:var(--dim)}
+#code{flex:1;overflow:auto;padding:14px 0}
+pre{margin:0;display:flex;font-size:12px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;padding-right:10px;border-left:3px solid transparent}
+pre span{min-width:0;flex:1}
+pre em{width:43px;text-align:right;padding-right:12px;flex:none;color:#768390;user-select:none;font-style:normal}
+pre.hit{background:#dafbe1;border-color:#1a7f37}
+pre.failed{background:#ffebe9;border-color:var(--red)}
+pre.old{background:#ffebe9}pre.new{background:#e6ffec}
+pre b{color:#cf222e;font-weight:400}pre u{color:#0a3069;text-decoration:none}pre s{color:#59636e;text-decoration:none}pre q{color:#6639ba;quotes:none}
+#code h4,#code p{margin:12px 16px;font-size:13px}
+#trace{border-top:1px solid var(--border);padding:8px 15px;font-size:12px}
+#trace small{float:right;font-size:12px}
+#log{max-height:130px;overflow:auto;padding-top:7px}
+@media(max-height:820px){header{height:43px}article{padding:10px 16px}.meter{margin:9px 0}.scenarios{padding-top:9px}.canvas{min-height:240px}.watch{padding:6px 10px;margin:6px 0}h2{font-size:16px}}
+@media(max-width:1110px){main{--left:0px;--default-right:44%;--right:var(--source-size,44%);grid-template-columns:1fr var(--right)}aside{display:none}}
+@media(max-width:860px){body{height:auto}main{display:block}aside{display:block}aside h3,nav .chapter,nav .future,nav p,.stage small{display:none}nav{margin:0;padding:0;border:0}.stage{margin:0;padding:8px 12px;border-radius:0}.stage strong{display:inline;margin-left:8px}.guide{position:absolute;right:10px;top:51px;font-size:12px;margin:0;padding:0;border:0}.crumb{display:none}.canvas{height:55vw;min-height:212px}.source{height:65vh;border-top:1px solid var(--border)}.controls{gap:5px;flex-wrap:wrap}button,.scenarios button{padding:6px 8px;font-size:12px}#play{min-width:78px}article{padding:12px}.watch{flex-wrap:wrap;gap:4px 10px}header{padding:0 10px}#trace small{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.stage{display:block;color:#424a53;background:white;margin-bottom:6px;border:1px solid transparent}
+.stage[aria-current],#compact a[aria-current]{background:#dafbe1;color:#116329;border-color:#aceebb}
+#compact{display:none}
+#choice{margin-bottom:8px}
+#choice button{color:#116329;border-color:#2da44e;background:#f0fff4}
+.scenarios button{padding-inline:clamp(8px,1vw,18px)}
+@media(max-width:1110px){
+  aside{display:none}
+  #compact{display:flex;justify-content:center;gap:10px;margin-top:8px}
+  #compact a{font-size:12px;padding:4px 9px;border-radius:5px}
+}
+@media(max-width:500px){.scenarios button{padding-inline:5px}.scenarios{gap:0}}
+
+@media(max-width:520px){#compact{gap:3px;flex-wrap:wrap}#compact a{padding:4px 5px;font-size:11px}}
+
+/* 2.7 与第一章共用同一套节点尺寸、回路位置和高亮色。 */
+.canvas:has(.overview-loop){background:#f6f8fa;min-height:310px;padding:6px 14px}
+.overview-loop{width:100%;max-width:none;max-height:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.overview-loop .flow-path{fill:none;stroke:#8c959f;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.overview-loop [data-path=back]{stroke-dasharray:7 5}
+.overview-loop .flow-path.traversed{stroke:#1f883d;stroke-width:3}
+.overview-loop .node :is(rect,polygon){stroke:#afb8c1;stroke-width:1.5;transition:fill .2s,stroke .2s}
+.overview-loop .node.active :is(rect,polygon){stroke:#1f883d;stroke-width:2.5;fill:#dafbe1}
+.overview-loop .node text{font-size:18px;fill:#1f2328}
+.overview-loop .node .detail,.overview-loop .flow-labels text{font:14px "Segoe UI","Microsoft YaHei",sans-serif;fill:#59636e}
+.overview-loop :is(#loop-hint,#loop-tool) rect{fill:#fff;stroke:#d0d7de;stroke-width:1.5}
+.overview-loop :is(#loop-hint,#loop-tool).focus rect{stroke:#1a7f37;fill:#f0fff4}
+#loop-hint text{text-anchor:start}
+.overview-loop .hint-name{font-size:16px;fill:#1f2328}
+.overview-loop .hint-note{font:15px Consolas,"Microsoft YaHei",monospace;fill:#59636e}
+@media(max-width:860px){.canvas:has(.overview-loop){height:66vw;min-height:235px;padding:4px}}
+
+.overview-loop #loop-call{font:600 15px Consolas,"Microsoft YaHei",monospace;fill:#1a7f37}
+
+/* 第二章的输入组装与工具分派进入同一条回路。 */
+.canvas:has(.with-harness){padding:2px 5px}
+.with-harness .node.harness-part:not(.active) rect{fill:#eff6ff;stroke:#8cb8ea}
+.with-harness .node.harness-part:not(.active) text:not(.detail){fill:#174d89}
+.with-harness .flow-path.traversed{marker-end:url(#h-active)}
+.with-harness .node .detail,.with-harness .flow-labels text{font-size:15px}
+.with-harness [data-loop=tool] .detail{font:15px Consolas,monospace}
+.with-harness #loop-round text{text-anchor:start}
+.with-harness .round-name{font-size:15px;fill:#59636e}
+.with-harness .round-data{font:600 17px Consolas,"Microsoft YaHei",monospace}
+@media(max-width:520px){
+  .canvas:has(.with-harness){display:block;overflow-x:auto;min-height:290px}
+  .with-harness{min-width:540px}
+}
+
+/* 仅为 2.7 总览扩大中间画布，保留两侧的章节和源码。 */
+@media(min-width:1111px){
+  main:has(.overview-loop){--left:var(--timeline-size,clamp(200px,14vw,275px));--default-right:33%;--right:var(--source-size,33%);grid-template-columns:var(--left) minmax(0,1fr) var(--right)}
+}
+@media(min-width:861px){
+  .runtime:has(.overview-loop){position:relative}
+  .runtime:has(.overview-loop) h3{height:46px}
+  .runtime:has(.overview-loop) .scenarios{position:absolute;top:7px;left:50%;transform:translateX(-50%);padding:0;white-space:nowrap}
+  .runtime:has(.overview-loop) .scenarios button{padding:5px 12px}
+  .canvas:has(.overview-loop){margin-top:0;min-height:clamp(320px,42vh,540px);padding:4px 6px}
+  .runtime:has(.overview-loop) article{padding:10px 18px}
+  .runtime:has(.overview-loop) .meter{margin:9px 0}
+  .runtime:has(.overview-loop) .watch{margin:6px 0;padding:6px 10px}
+}
+@media(min-width:861px) and (max-width:1230px){
+  .runtime:has(.overview-loop) .scenarios{left:12px;transform:none}
+  .runtime:has(.overview-loop) h3{font-size:0}
+  .runtime:has(.overview-loop) #section{font-size:12px}
+}
+
+.fold{display:none}
+#compare{margin-left:auto}
+.trace-action::after{content:"展开";color:#0969da}
+#trace[open] .trace-action::after{content:"收起"}
+@media(min-width:861px){
+  h3 .fold{display:block;flex:none;width:26px;padding:0;border-color:transparent;font:20px/24px Arial;color:var(--dim);margin-left:0}
+  .fold:hover{background:#e5ebf1;border-color:var(--border)}
+  aside h3 span{margin-left:auto}
+  main:has(> .source.folded){--right:36px}
+  main>.folded{overflow:hidden;background:var(--bg)}
+  .folded>:not(h3),.folded h3>:not(.fold){display:none}
+  .folded h3{padding:0;justify-content:center;font-size:0;gap:0}
+  .folded .fold{transform:rotate(180deg)}
+}
+@media(min-width:1111px){
+  main:has(> aside.folded){--left:36px}
+}
+
+.stage-layout{display:contents}
+@media(min-width:861px){
+  .runtime:has(.overview-loop){container-type:size}
+  @container (min-width:480px){
+    .step-info:has(#history[open]){
+      display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);
+      --info-height:clamp(80px,var(--info-size,clamp(124px,16vh,160px)),100cqh - 370px);height:var(--info-height);grid-template-rows:minmax(0,1fr) auto;column-gap:16px;
+    }
+    .step-info:has(#history[open]) #history{grid-area:1/2/3/3;border-left:1px solid var(--border);padding-left:16px}
+    .step-info [aria-live]{overflow:auto}
+    .step-info #note{min-height:0}
+    .step-info .watch{overflow:auto;max-height:48px;min-width:0}
+    .step-info #records{height:calc(var(--info-height) - 22px);max-height:none}
+  }
+  /* 仅当图旁有足够空白时，把步骤说明移到侧边。 */
+  main:has(.folded) .runtime:has(.overview-loop){container-name:expanded}
+  @container expanded (min-width:980px) and (min-aspect-ratio:3/2){
+    .stage-layout{
+      flex:1;min-height:0;display:grid;
+      grid-template-columns:minmax(0,1fr) clamp(294px,29cqw,480px);
+      grid-template-rows:minmax(0,1fr) auto auto;
+    }
+    .stage-layout .canvas{min-height:0;min-width:0}
+    .stage-layout article{display:contents}
+    .stage-layout #split-info{display:none}
+    .stage-layout .controls{grid-area:2/1;padding:10px 16px 0;border-top:1px solid var(--border)}
+    .runtime:has(.overview-loop) .meter{grid-area:3/1;margin:9px 16px 12px}
+    .step-info,.step-info:has(#history[open]){
+      height:auto;
+      grid-area:1/2/4/3;border-left:1px solid var(--border);padding:18px;
+      display:flex;flex-direction:column;gap:12px;overflow:auto;
+    }
+    .step-info #note{min-height:0;line-height:1.7}
+    .step-info .watch{flex-wrap:wrap;gap:4px 12px}
+    .step-info #history,.step-info:has(#history[open]) #history{border:0;border-top:1px solid var(--border);padding:12px 0 0;min-height:60px}
+    .step-info #history[open]{display:flex;flex-direction:column;flex:1;overflow:auto}
+    .step-info summary{position:sticky;top:0;background:white;padding-bottom:6px}
+    .step-info [aria-live],.step-info .watch{flex:none;max-height:none}
+    .step-info #history::details-content{min-height:0;flex:1;overflow:auto}
+    .step-info #records{height:100%;max-height:50vh}
+  }
+}
+
+
+.chapter-group summary{list-style:none}
+.chapter-group summary::after{content:"+";position:absolute;right:0;top:0;color:var(--dim)}
+.chapter-group[open] summary::after{content:"−"}
+.chapter-group summary:hover{color:#0969da}
+.runtime:has(.overview-loop) #records{overflow:auto;line-height:1.5;padding-top:3px;tab-size:2}
+.json-key{color:#0550ae}
+.json-value{color:#116329}
+@media(max-width:860px){.runtime:has(.overview-loop) #records{max-height:150px}}
+
+.chapter-group:not([open]) .stages{display:none}
+
+/* 分隔线的命中区域覆盖边界，不占用面板空间。 */
+.split{display:none}
+@media(min-width:861px){
+  main{position:relative;--timeline-size:clamp(174px,var(--left-drag),100vw - 790px)}
+  main:has(.runtime){--source-size:clamp(260px,var(--right-drag,var(--default-right)),100vw - var(--left) - 500px)}
+  .split{display:block;position:relative;z-index:3;touch-action:none;cursor:row-resize;flex:none;height:0;outline:none}
+  .split::before,.split::after{content:"";position:absolute;inset:-4px 0}
+  .split::before{background:linear-gradient(#afb8c1 0 0) center/32px 3px no-repeat}
+  main .split[aria-orientation=vertical]::before{background-size:3px 32px}
+  .split::after{inset:-1px 0 auto;height:3px;background:#0969da;opacity:0}
+  #split-left,#split-right{position:absolute;top:0;bottom:0;width:0;height:auto;cursor:col-resize}
+  #split-left{left:var(--left)}
+  #split-right{right:var(--right)}
+  main:has(.source.folded) #split-right,main:has(aside.folded) #split-left{display:none}
+  main .split[aria-orientation=vertical]::before{inset:0 -4px}
+  main .split[aria-orientation=vertical]::after{inset:0 auto 0 -1px;width:3px;height:auto}
+  .split:is(:hover,:focus-visible,.moving)::after{opacity:.7}
+  body:has(.moving){user-select:none}
+  #trace[open] #log{height:var(--log-size,auto);max-height:40vh}
+  .runtime:has(.overview-loop) .canvas{min-height:210px}
+  .runtime:not(:has(.overview-loop)) article{height:var(--article-size,auto);overflow:auto;flex:none;max-height:55vh}
+  .runtime:has(.overview-loop) .step-info:not(:has(#history[open])){height:var(--info-size,auto);overflow:auto}
+}
+@media(max-width:1110px){#split-left{display:none}}
+@container (max-width:715px){
+  .runtime .stage-layout .controls{gap:4px}
+  .runtime:has(.overview-loop) .scenarios{left:12px;transform:none}
+  .runtime:has(.overview-loop) h3{font-size:0}
+  .runtime:has(.overview-loop) #section{font-size:12px}
+}

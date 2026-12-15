@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>理解上下文 · How-Agentic Companion</title>
+<link rel="stylesheet" href="../../chapter02/demo/style.css">
+<script defer src="state.js"></script>
+<script defer src="budget.js"></script>
+<script defer src="recover.js"></script>
+<script defer src="cache.js"></script>
+<script defer src="evaluate.js"></script>
+<script defer src="summary.js"></script>
+<script defer src="app.js"></script>
+<style>
+#graph .entry{font:16px Consolas,"Microsoft YaHei",monospace;text-anchor:start;white-space:pre}
+#graph .empty{fill:#afb8c1}
+#graph .evidence{fill:#116329;font-weight:bold}
+#graph .caption,#graph .detail{font:16px "Segoe UI","Microsoft YaHei",sans-serif;fill:#59636e}
+#graph #build:not(.active) rect{fill:#eff6ff;stroke:#8cb8ea}
+#graph #build:not(.active) text:first-of-type{fill:#174d89}
+#graph .bad rect{stroke:#cf222e;fill:#ffebe9}
+#graph .bad text{fill:#a40e26}
+#inspect{float:right;position:relative;z-index:1;background:white;border:1px solid var(--border);color:#0550ae;font:12px Consolas,monospace;border-radius:4px}
+#history summary{font-size:12px}
+@media(max-width:600px){
+.canvas:has(#graph){display:block;min-height:305px;overflow:auto}
+#graph{min-width:520px}
+}
+#budget-panel:not([hidden]){display:flex;gap:12px;align-items:center;padding:9px 22px;border-bottom:1px solid var(--border);font-size:13px;color:#424a53}
+#limit{flex:1;min-width:60px;accent-color:var(--green)}
+#limit-value{font:600 14px Consolas;color:#0969da}
+#graph .edge{stroke-width:2}
+#graph .live{stroke-width:3}
+#section{white-space:nowrap}
+@container (max-width:765px){.runtime:has(.overview-loop) h3{font-size:0}.runtime:has(.overview-loop) #section{font-size:11px}.runtime:has(.overview-loop) .scenarios{left:9px;transform:none}}
+@media(max-width:1110px){#compact{margin:5px auto;gap:5px}}
+@media(max-width:600px){.canvas:has(#graph){min-height:230px;height:auto}#graph{min-width:0;min-height:225px}.runtime .scenarios button{padding-inline:9px}#section{font-size:10px}}
+#compare[hidden]+.fold{margin-left:auto}
+@media(min-width:1111px){
+  main:has(.overview-loop){--left:var(--timeline-size,clamp(226px,16vw,284px))}
+  main:has(> aside.folded){--left:36px}
+  #timeline nav{margin:20px 0 12px 22px;padding:0 11px 0 18px}
+  #timeline i{left:-31px}
+  #timeline .chapter{margin-bottom:14px}
+  #timeline .stage{padding:6px 8px;margin-bottom:3px}
+  #timeline .stage strong{margin-top:1px;font-size:13px}
+}
+@media(max-width:1110px){#compact{flex:none}}
+@media(max-width:550px){.runtime:has(.overview-loop) .scenarios button{padding-inline:7px;font-size:12px}}
+</style>
+</head>
+<body>
+<header><b class="logo">H</b><strong>How-Agentic</strong><span>/ Companion</span><span class="crumb">第三章　 /　 理解上下文</span><small>●　模拟演示</small></header>
+<main>
+<div class="split" id="split-left" role="separator" aria-orientation="vertical" aria-label="学习路线宽度" title="拖动调整学习路线宽度，双击恢复默认" tabindex="0"></div>
+<aside id="timeline">
+<h3>Timeline <span>学习路线</span><button class="fold" aria-controls="timeline" aria-expanded="true" title="收起学习路线" aria-label="收起学习路线">‹</button></h3>
+<nav>
+<a class="chapter" href="../../chapter01/demo/index.html"><i>1</i>认识智能体<small>chapter-01</small></a>
+<a class="chapter" href="../../chapter02/demo/index.html#overview"><i>2</i>工具与执行<small>chapter-02</small></a>
+<details open class="chapter-group"><summary class="chapter current"><i>3</i>理解上下文</summary>
+<a class="stage" href="#context">3.1<strong>上下文与系统状态</strong></a>
+<a class="stage" href="#state">3.2<strong>上下文内容与任务状态</strong></a>
+<a class="stage" href="#budget">3.3<strong>输入预算与内容选择</strong></a>
+<a class="stage" href="#recover">3.4<strong>上下文压缩与恢复</strong></a>
+<a class="stage" href="#cache">3.5<strong>缓存与计算复用</strong></a>
+<a class="stage" href="#evaluate">3.6<strong>上下文设计与评价</strong></a>
+<a class="stage" href="#summary">3.7<strong>本章小结</strong></a>
+</details>
+</nav>
+<a class="guide" href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter03.md" target="_blank">阅读第三章导读 ↗</a>
+</aside>
+<section class="runtime">
+<h3>Visual runtime <span id="section">3.1 · 上下文与系统状态</span></h3>
+<div id="compact"><a href="#context" title="上下文与系统状态">3.1</a><a href="#state" title="上下文内容与任务状态">3.2</a><a href="#budget" title="输入预算与内容选择">3.3</a><a href="#recover" title="上下文压缩与恢复">3.4</a><a href="#cache" title="缓存与计算复用">3.5</a><a href="#evaluate" title="上下文设计与评价">3.6</a><a href="#summary" title="本章小结">3.7</a></div>
+<div class="scenarios" aria-label="模拟场景">
+<button aria-pressed="true">正常回填</button><button aria-pressed="false">漏掉回填</button>
+</div>
+<label id="budget-panel" hidden>输入额度 <input type="range" min="100" max="4500" step="1" id="limit" value="900"><output id="limit-value" for="limit">900</output> token</label>
+<div class="stage-layout">
+<div class="canvas">
+<svg id="graph" class="overview-loop" viewBox="0 0 920 530" role="img" aria-label="历史经过组装生成请求，工具结果回填后重新组装">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8796a7"/></marker>
+<marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#1a7f37"/></marker>
+</defs>
+<g class="flow-labels">
+<text x="153" y="32">程序保存 · messages</text>
+<text x="460" y="32">本次组装 · Harness</text>
+<text x="767" y="32">最近发出 · request</text>
+</g>
+<g fill="none" stroke="#8796a7" stroke-width="2" marker-end="url(#arrow)">
+<path id="collect" d="M286 148H346"/>
+<path id="send" d="M574 148H634"/>
+<path id="infer" d="M767 244V303"/>
+<path id="decide" d="M664 338H578"/>
+<path id="invoke" d="M342 338H258"/>
+<path id="return" stroke-dasharray="6 4" d="M153 303V244"/>
+<path id="finish" d="M460 392V444"/>
+</g>
+<g class="node" id="memory" transform="translate(20 53)"><rect width="266" height="191" rx="12"/><g class="list"></g></g>
+<g class="node" id="request" transform="translate(634 53)"><rect width="266" height="191" rx="12"/><g class="list"></g></g>
+<g class="node" id="build" transform="translate(346 105)">
+<rect width="228" height="86" rx="10"/>
+<text x="114" y="31">ContextBuilder</text><text id="builder-label" class="detail" x="114" y="61"></text>
+</g>
+<text x="460" y="86" class="caption">tools · 4 个工具定义</text>
+<text x="460" y="222" class="caption" id="diagnosis"></text>
+<g class="node" id="model" transform="translate(664 303)"><rect width="206" height="70" rx="10"/><text x="103" y="29">大模型</text><text class="detail" id="known" x="103" y="54"></text></g>
+<g class="node" id="decision"><polygon points="460,284 578,338 460,392 342,338"/><text x="460" y="344">需要调用工具？</text></g>
+<g class="node" id="read" transform="translate(48 303)"><rect width="210" height="70" rx="10"/><text x="105" y="29">read_document</text><text class="detail" x="105" y="54" id="read-label"></text></g>
+<text x="300" y="326" class="caption">是</text><text x="480" y="424" class="caption">否</text>
+<text x="197" y="280" class="caption" id="write-label">回填</text>
+<g class="node" id="answer" transform="translate(348 444)"><rect width="224" height="62" rx="31"/><text x="112" y="37" id="answer-label">返回回答</text></g>
+<path stroke="#afb8c1" stroke-dasharray="4 4" d="M153 373V431"/>
+<g transform="translate(20 431)">
+<rect width="266" height="77" rx="10" fill="#fff" stroke="#b6c5d4"/>
+<text x="133" y="28" class="caption">磁盘 · A.md</text><text x="133" y="56" style="font-size:17px">每天步行不超过 8 公里</text>
+</g>
+</svg>
+</div>
+<div class="split" id="split-info" role="separator" aria-orientation="horizontal" aria-label="步骤与消息高度" title="拖动调整步骤与消息高度，双击恢复默认" tabindex="0"></div>
+<article>
+<div class="controls"><button id="prev">← 上一步</button><button id="play">▶ 播放流程</button><button id="next">下一步 →</button><button id="reset">重新开始</button><code id="count"></code></div>
+<div class="meter"><div></div></div>
+<div class="step-info">
+<div aria-live="polite"><h2 id="title"></h2><div id="note"></div></div>
+<div class="watch"><code id="variable"></code><samp id="value"></samp></div>
+<details id="history" open>
+<summary><select id="inspect" title="request 中的工具定义仅显示名称" aria-label="查看模拟数据"><option>messages</option><option>view</option><option>request</option></select><span>JSON · 模拟节选</span></summary>
+<div id="records" tabindex="0"></div></details>
+</div>
+</article>
+</div>
+</section>
+<div class="split" id="split-right" role="separator" aria-orientation="vertical" aria-label="源码宽度" title="拖动调整源码宽度，双击恢复默认" tabindex="0"></div>
+<section class="source" id="source">
+<h3>Source code <button id="compare" aria-pressed="false">对比第二章</button><button class="fold" aria-controls="source" aria-expanded="true" title="收起源码" aria-label="收起源码">›</button></h3>
+<div class="tab"><b>py</b><span id="file"></span><code id="line"></code></div>
+<div id="code" tabindex="0" aria-label="源码"></div>
+</section>
+</main>
+<div class="split" id="split-bottom" role="separator" aria-orientation="horizontal" aria-label="执行轨迹高度" title="拖动调整执行轨迹高度，双击恢复默认" tabindex="0"></div>
+<details id="trace"><summary>EXECUTION TRACE　<span id="total"></span><small>模拟轨迹 · 当前场景　<b class="trace-action"></b></small></summary><div id="log"></div></details>
+</body></html>
