@@ -1,13 +1,97 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>How-Agentic Companion · 旅行助手交互演示</title>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>章节演示 · How-Agentic-Companion</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:#1f2328;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main,nav{width:min(920px,92%);margin:auto}header{background:white;border-bottom:1px solid #d1d9e0}nav,article,.run,footer{display:flex;align-items:center;justify-content:space-between}nav{height:68px}a{color:#0969da;text-decoration:none}nav strong{font-size:17px}h1{font-size:clamp(26px,4vw,38px);margin:6px 0}main{padding:6vh 0 24px}p{color:#59636e;margin:0}small,b{color:#116329}small{font-weight:650;letter-spacing:2px}article{background:white;border:1px solid #d1d9e0;border-radius:10px;margin:12px 0}article:first-of-type{margin-top:32px}article:hover,article:focus-within{border-color:#2da44e;background:#f7fff9}.run{flex:1;gap:22px;padding:22px;color:inherit}.run section{flex:1}span{color:#1a7f37;font:600 20px monospace}h2{font-size:19px;margin:0 0 3px}article p,.guide,b,footer,nav a{font-size:14px}.guide{padding:0 22px;border-left:1px solid #d1d9e0}.guide:hover,footer a:hover{text-decoration:underline}footer{margin:28px 0;flex-wrap:wrap;gap:8px}@media(max-width:650px){.run{display:grid;grid-template-columns:auto 1fr;padding:16px;gap:8px 12px}b{grid-column:2}.guide{padding:0 10px}nav strong{font-size:15px}}
+*{box-sizing:border-box}
+body{margin:0;color:#1f2328;background:#fff;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+a{color:#0969da;text-decoration:none;display:inline-flex;gap:7px;align-items:center}
+a:hover{text-decoration:underline}
+svg{width:16px;height:16px;flex:none;color:#59636e}
+header,.bar,pre,.btn{background:#f6f8fa}
+header{border-bottom:1px solid #d1d9e0;padding:0 24px}
+.head,nav,.tools,.bar,h2,footer,.tabs{display:flex;align-items:center;gap:10px}
+.head{min-height:62px;flex-wrap:wrap}
+.head>svg{width:24px;height:24px;color:#25292e}
+.head a,nav a,.btn,.chapter,aside a:not(.blue){color:inherit}
+.head .btn{margin-left:auto}
+.badge{font-size:12px;padding:0 7px;border:1px solid #d1d9e0;border-radius:20px;color:#59636e}
+.btn,select{font-weight:500;font-family:inherit;font-size:14px;line-height:20px;padding:5px 12px;border:1px solid #d1d9e0;border-radius:6px;box-shadow:0 1px 0 #1f23280a;cursor:pointer}
+.btn:hover,select:hover{background:#eff2f5;text-decoration:none}
+nav{gap:12px;overflow:auto}
+nav a,.tabs{white-space:nowrap;padding:10px 9px 12px;border-bottom:2px solid transparent}
+.active,.tabs{font-weight:600;border-color:#fd8c73}
+nav a:hover{background:#eaeef2;text-decoration:none}
+main,footer{width:min(1216px,94%);margin:0 auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 266px;gap:32px;padding:28px 0 44px}
+.tools{margin-bottom:16px;gap:16px}
+h1,h2,h3,p{margin:0}
+h1{font-size:18px}
+h2{font-size:16px}
+.tools>a:not(.primary),.tag,span,footer{color:#59636e}
+.primary{margin-left:auto;background:#1f883d;border-color:#1f232826;color:white;font-weight:600}
+.primary svg{color:white}
+.primary:hover{background:#1a7f37}
+ul,article{border:1px solid #d1d9e0;border-radius:6px;margin:0;padding:0;overflow:hidden}
+.bar,li{padding:13px 16px}
+.bar{font-weight:600;border-top:0}
+.bar span{margin-left:auto;font-size:12px;font-weight:400}
+li{list-style:none;display:grid;grid-template-columns:185px 1fr 64px 110px;gap:10px;align-items:center;border-top:1px solid #d1d9e0}
+li:hover{background:#f6f8fa}
+.chapter{font-weight:500;gap:10px}
+.chapter:hover,aside a:hover,.tag:hover{color:#0969da}
+.tag,code,pre{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.tag{justify-self:end}
+article{margin-top:20px}
+.strip,footer,aside section+section{border-top:1px solid #d1d9e0}
+.tabs{width:max-content;margin-left:10px;padding-top:13px}
+.strip{padding:22px 28px 26px;font-size:15px;line-height:1.7}
+.strip h2{font-size:21px;padding-bottom:8px;border-bottom:1px solid #d1d9e0;margin-bottom:12px}
+.strip h3{font-size:16px;margin:18px 0 8px}
+pre{padding:14px 16px;border-radius:6px;margin:8px 0 0;overflow:auto}
+code{background:#818b981f;border-radius:5px;padding:2px 5px}
+aside section{display:grid;justify-items:start;gap:12px;padding:4px 0 22px}
+aside section+section{padding-top:20px}
+aside p{font-size:15px;line-height:1.75}
+aside .blue{margin-top:2px}
+footer{padding:18px 0 28px;justify-content:center;font-size:12px}
+@media(max-width:1080px){main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:24px}aside section+section{border:0;padding-top:4px}}
+@media(max-width:760px){header{padding:0 10px}.head{gap:5px;font-size:13px}.head .btn,.badge,.tools>a:not(.primary){display:none}nav{gap:2px;justify-content:space-between}nav a{padding-inline:4px;gap:4px;font-size:13px}main{padding:16px 0;display:block}li{grid-template-columns:1fr auto auto;padding:12px;gap:8px}li span{grid-row:2;grid-column:1/-1;font-size:13px}.tag{font-size:12px}.tag svg{display:none}.strip{padding:16px}.strip h2{font-size:18px}aside{display:block;margin:24px 6px 0}aside section+section{padding-top:16px;border-top:1px solid #d1d9e0}pre{white-space:pre-wrap;overflow-wrap:anywhere}.chapter{gap:5px}.tools{gap:6px}.primary{padding:5px 9px}h1{font-size:16px}}
+@media(max-width:380px){nav a svg{display:none}li{font-size:12px;gap:5px}.chapter svg,li a svg{display:none}.head>svg{width:17px}.head{font-size:12px}}
 </style>
-<header><nav><strong>How-Agentic / Companion</strong><a href="https://github.com/Liu567MAY/How-Agentic-Companion">GitHub ↗</a></nav></header>
-<main><small>上篇　/　智能体基础</small><h1>跟着旅行助手学智能体</h1><p>选择一章，逐步播放模拟流程，对照每一步的数据和 Python 源码。</p>
-<article><a class="run" href="./visualizations/chapter01/demo/"><span>01</span><section><h2>认识智能体</h2><p>旅行助手怎样调用工具，再把结果交回模型？</p></section><b>进入演示 →</b></a><a class="guide" href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter01.md">导读 ↗</a></article>
-<article><a class="run" href="./visualizations/chapter02/demo/"><span>02</span><section><h2>工具与执行</h2><p>工具如何登记、发现和执行？</p></section><b>进入演示 →</b></a><a class="guide" href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter02.md">导读 ↗</a></article>
-<article><a class="run" href="./visualizations/chapter03/demo/"><span>03</span><section><h2>理解上下文</h2><p>消息太多时，模型这一轮能看到什么？</p></section><b>进入演示 →</b></a><a class="guide" href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter03.md">导读 ↗</a></article>
-<article><a class="run" href="./visualizations/chapter04/demo/"><span>04</span><section><h2>知识与记忆</h2><p>指南更新、偏好改变后，助手如何重新判断？</p></section><b>进入演示 →</b></a><a class="guide" href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter04.md">导读 ↗</a></article>
-<footer><a href="https://github.com/datawhalechina/how-agentic">Datawhale《从零开始设计智能体》↗</a><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans">CC BY-NC-SA 4.0</a></footer></main></html>
+</head>
+<body>
+<header>
+<div class="head"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14M9 6v1m0 3v1"/></svg><a href="https://github.com/Liu567MAY">Liu567MAY</a><span>/</span><a href="https://github.com/Liu567MAY/How-Agentic-Companion"><strong>How-Agentic-Companion</strong></a><span class="badge">Public</span><a class="btn" href="https://github.com/Liu567MAY/How-Agentic-Companion">在 GitHub 查看 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7m0-7L10 14m-1-9H3v16h16v-6"/></svg></a></div>
+<nav><a class="active" href="./" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18l15-9Z"/></svg>章节演示</a><a href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/main/docs"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>源码导读</a><a href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/main/travel_assistant"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 4l-4 16"/></svg>代码</a><a href="https://github.com/Liu567MAY/How-Agentic-Companion/issues"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 12h.1"/></svg>Issues</a></nav>
+</header>
+<main><div>
+<div class="tools"><h1>上篇 · 智能体基础</h1><a href="https://github.com/Liu567MAY/How-Agentic-Companion/tags"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h9l10 10-9 9L3 12ZM8 8h.2"/></svg>4 个标签</a><a class="btn primary" href="./visualizations/chapter01/demo/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18l15-9Z"/></svg>从第一章开始</a></div>
+<ul aria-label="章节列表">
+<li class="bar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/></svg>章节目录<span>点击章名进入演示</span></li>
+<li><a class="chapter" href="./visualizations/chapter01/demo/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="#54aeff" stroke="#54aeff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h8l2 2h10v13H2Z"/></svg>第 1 章　认识智能体</a><span>模型请求、工具调用与结果回填</span><a href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter01.md" aria-label="第 1 章导读"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>导读</a><a class="tag" href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-01" aria-label="第 1 章代码"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h9l10 10-9 9L3 12ZM8 8h.2"/></svg>chapter-01</a></li>
+<li><a class="chapter" href="./visualizations/chapter02/demo/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="#54aeff" stroke="#54aeff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h8l2 2h10v13H2Z"/></svg>第 2 章　工具与执行</a><span>工具注册、MCP、Skill 与工具发现</span><a href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter02.md" aria-label="第 2 章导读"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>导读</a><a class="tag" href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-02" aria-label="第 2 章代码"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h9l10 10-9 9L3 12ZM8 8h.2"/></svg>chapter-02</a></li>
+<li><a class="chapter" href="./visualizations/chapter03/demo/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="#54aeff" stroke="#54aeff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h8l2 2h10v13H2Z"/></svg>第 3 章　理解上下文</a><span>输入预算、上下文压缩与缓存</span><a href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter03.md" aria-label="第 3 章导读"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>导读</a><a class="tag" href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-03" aria-label="第 3 章代码"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h9l10 10-9 9L3 12ZM8 8h.2"/></svg>chapter-03</a></li>
+<li><a class="chapter" href="./visualizations/chapter04/demo/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="#54aeff" stroke="#54aeff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h8l2 2h10v13H2Z"/></svg>第 4 章　知识与记忆</a><span>知识检索、偏好记忆与证据刷新</span><a href="https://github.com/Liu567MAY/How-Agentic-Companion/blob/main/docs/chapter04.md" aria-label="第 4 章导读"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>导读</a><a class="tag" href="https://github.com/Liu567MAY/How-Agentic-Companion/tree/chapter-04" aria-label="第 4 章代码"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h9l10 10-9 9L3 12ZM8 8h.2"/></svg>chapter-04</a></li>
+</ul>
+<article><div class="tabs"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>README</div>
+<div class="strip"><h2>旅行助手的代码演进</h2>
+<p>打开任意一章，点击「下一步」逐步查看模拟执行过程。中间的流程图显示数据走到了哪里，右侧同步高亮对应的 Python 源码。</p>
+<h3>对比相邻章节</h3>
+<p>点击章节右侧的标签可以查看章末源码。克隆仓库后，在根目录运行以下命令，查看第四章新增的检索和记忆逻辑。</p>
+<pre>git diff chapter-03 chapter-04 -- "travel_assistant/*.py"</pre>
+</div></article></div>
+<aside>
+<section><h2>About</h2><p>Datawhale《从零开始设计智能体》的社区配套项目。通过旅行助手的四次迭代，学习 Agent Loop、工具调用、上下文管理和记忆。</p>
+<a class="blue" href="https://github.com/datawhalechina/how-agentic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7m0-7L10 14m-1-9H3v16h16v-6"/></svg>datawhalechina/how-agentic</a>
+<a href="https://github.com/Liu567MAY/How-Agentic-Companion#readme"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>仓库说明</a>
+<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v19M6 21h12M4 6h16M5 6l-4 9q4 4 8 0L5 6Zm14 0-4 9q4 4 8 0Z"/></svg>CC BY-NC-SA 4.0</a></section>
+<section><h2>版本对比</h2>
+<a class="blue" href="https://github.com/Liu567MAY/How-Agentic-Companion/compare/chapter-01...chapter-02"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10m0-10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Zm0 10a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5Zm0-2c0-5 12 0 12-8m0 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Z"/></svg>第 1 章 → 第 2 章</a>
+<a class="blue" href="https://github.com/Liu567MAY/How-Agentic-Companion/compare/chapter-02...chapter-03"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10m0-10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Zm0 10a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5Zm0-2c0-5 12 0 12-8m0 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Z"/></svg>第 2 章 → 第 3 章</a>
+<a class="blue" href="https://github.com/Liu567MAY/How-Agentic-Companion/compare/chapter-03...chapter-04"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10m0-10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Zm0 10a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5Zm0-2c0-5 12 0 12-8m0 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Z"/></svg>第 3 章 → 第 4 章</a>
+</section></aside></main>
+<footer><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14M9 6v1m0 3v1"/></svg> How-Agentic Companion <a href="https://github.com/datawhalechina/how-agentic/issues/8">项目讨论 #8</a></footer>
+</body></html>
